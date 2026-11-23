@@ -9,7 +9,7 @@ import re
 import time
 import zipfile
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -25,6 +25,7 @@ from unifieddatalibrary.types.sky_imagery_get_response import (
 
 from sensorkit.backend.base import SpecialProperty, Subject
 from sensorkit.common.keyword import get_keyword_info, validate_keyword_json
+from sensorkit.core.controller import ControllerState, InternalControllerState
 from sensorkit.data.filesys import FileInfo
 from sensorkit.senpai.models import Detection, SenpaiResult
 from sensorkit.udl.models import (
@@ -574,3 +575,85 @@ class EOObservationPublisher:
             logger.debug(f"saved EOObservations locally to {out_path} for {ident}")
         except Exception as e:
             logger.warning(f"Failed to save EOObservations locally for {ident}: {e}")
+
+
+_OPS_CAPABILITY = {
+    "FMC": "Fully Operational",
+    "PMC": "Partially Operational",
+    "NMC": "Not Operational",
+    "UNK": "Unknown",
+}
+
+
+class SiteStatusPublisher:
+    """Publish the configured controller's collection readiness to UDL.
+    """
+
+    def __init__(self, program: UDLProgram):
+        self._program = program
+        self._config = program.config.publish.site_status
+        self._controller = program.program.sensorkit().controller(program.config.controller)
+        # Use the primary HTTP connection and sample the controller again after a failed POST.
+        self._client = program.client.with_options(max_retries=0)
+
+    async def run(self) -> None:
+        """Sample immediately and keep at most one POST in flight.
+        """
+        loop = asyncio.get_running_loop()
+
+        while True:
+            started = loop.time()
+            await self._publish()
+            await asyncio.sleep(max(0.0, started + self._config.interval - loop.time()))
+
+    async def _publish(self) -> None:
+        report_time = datetime.now(UTC)
+        inst_status = await self._inst_status()
+
+        try:
+            await self._client.site_status.create(
+                id_site=self._config.id_site,
+                source=self._program.config.api.source,
+                classification_marking=self._config.classification_marking,
+                data_mode=self._config.data_mode,
+                report_time=_to_udl_timestamp(report_time),
+                ops_capability=_OPS_CAPABILITY[inst_status],
+                inst_status=inst_status,
+                extra_headers=self._program._client_headers,
+            )
+        except Exception as e:
+            logger.warning(f"Failed to post SiteStatus for {self._config.id_site}: {e}")
+            return
+
+        logger.debug(f"posted SiteStatus {inst_status} for {self._config.id_site}")
+
+    async def _inst_status(self) -> str:
+        """Read `instStatus` from the controller's lease and operating state.
+        """
+        controller = self._controller
+
+        try:
+            # A saved state outlives its controller, so a released lease overrides it.
+            if not await controller.is_online():
+                return "NMC"
+
+            state = await controller.kv_get_model(ControllerState)
+        except Exception as e:
+            logger.warning(f"Could not read the {controller.entity} lease or state: {e}")
+            return "UNK"
+
+        operating = state.operating_state
+
+        match state.enable_state.enabled, operating.current, operating.target:
+            case False, _, _:
+                return "NMC"
+            case _, InternalControllerState.ERROR, _:
+                return "NMC"
+            case _, (
+                InternalControllerState.OPERATE
+                | InternalControllerState.STANDBY
+                | InternalControllerState.SHUTDOWN
+            ) as current, None:
+                return self._config.state_mapping[current]
+            case _:
+                return "UNK"

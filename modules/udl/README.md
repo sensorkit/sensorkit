@@ -17,6 +17,8 @@ publishers. Some supported features:
 - **Data publishers** — `SkyImagery` frame uploads and/or `EOObservation`
   records built from the senpai module's satellite detections, each enabled by
   its block under `publish` (see [Data Publishers](#data-publishers)).
+- **Site readiness** — optional periodic `SiteStatus` records reporting
+  whether the controller can collect (see [SiteStatus](#sitestatus)).
 - **Dual endpoints** — polling/responses and data upload can target two
   different UDL-compliant endpoints with independent auth (`api.upload`).
 
@@ -71,6 +73,13 @@ value:
     #   sequence_only: true            # only post from sequence-derived SenpaiResults
     #   mag_bands: [G]                 # calibrated-magnitude band priority
     #   # save_path: /data/udl/eo      # optional; archive posted records locally
+    # site_status:                     # enable periodic SiteStatus posts
+    #   id_site: MY_UDL_SITE           # UDL-registered site ID
+    #   interval: 60.0                 # seconds between sample starts (default 60)
+    #   classification_marking: U
+    #   data_mode: TEST                # REAL | TEST | SIMULATED | EXERCISE
+    #   state_mapping:                # optional overrides by operating state
+    #     shutdown: FMC                # when routine shutdown preserves readiness
   api:
     # base_url: https://test.unifieddatalibrary.com   # omit for production UDL
     id_sensor: MY_UDL_SENSOR           # UDL-registered sensor ID
@@ -191,9 +200,52 @@ To make `senpai`'s results correlatable (and to enable its sequence batching),
 the camera graph must write `task_id`/`frame_num`/`frame_count` headers and
 `senpai`'s `context_from_fits` must map them back — see the `senpai` module README.
 
+## SiteStatus
+
+With a `publish.site_status` block, the program POSTs a SiteStatus record to
+`/udl/sitestatus` on the primary `api` endpoint, with its credentials. It
+samples once at startup and then every `interval` seconds, independent of
+CollectRequest polling. Each record carries `idSite`, `source` (`api.source`),
+`classificationMarking`, `dataMode`, `reportTime` (UTC), `opsCapability`, and
+`instStatus`.
+
+Each sample reads the configured controller's lease and `ControllerState`.
+The publisher applies these rules in order.
+
+1. A lease that cannot be read gives `UNK`.
+2. An offline controller (no lease) gives `NMC`, even with a saved `OPERATE`
+   state.
+3. A state that cannot be read, or no saved state, gives `UNK`.
+4. A disabled controller, or one in `ERROR`, gives `NMC`.
+5. `UNKNOWN`, or a transition in progress, gives `UNK`.
+6. An achieved `operate`, `standby`, or `shutdown` state with no transition
+   pending gives the code from `state_mapping`.
+
+Override individual states with `state_mapping`.
+
+| Operating state | Default `instStatus` |
+| --- | --- |
+| `operate` | `FMC` |
+| `standby` | `FMC` |
+| `shutdown` | `NMC` |
+
+The `instStatus` code determines `opsCapability`.
+`FMC` means Fully Operational, `PMC` means Partially Operational, `NMC` means Not Operational, and `UNK` means Unknown.
+An achieved `shutdown` defaults to unavailable for tasking, including when a constraint led to that state.
+Set `shutdown: FMC` when routine shutdown leaves the controller ready to resume collection under the site's agent configuration.
+The mapping applies to every stable `shutdown` at that site.
+
+`interval` measures the time between sample starts and defaults to 60 seconds.
+The publisher logs a failed POST and reads the controller again for the next sample.
+If a POST outlasts the interval, the next sample starts when the POST finishes.
+
+The configured controller is the only readiness source, so enable
+`site_status` on one `udl` program per UDL site. Programs sharing a site
+would post conflicting records.
+
 ## Dual Endpoints
 
-Polling and CollectResponses always use the primary `api` endpoint. To route
+Polling, CollectResponses, and SiteStatus always use the primary `api` endpoint. To route
 data uploads (SkyImagery and EOObservations) elsewhere (e.g. poll UDL with
 basic auth, upload to a cert-authenticated UDL-compliant endpoint), add an
 `api.upload` block with its own connection and auth settings:

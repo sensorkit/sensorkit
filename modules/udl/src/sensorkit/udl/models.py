@@ -5,7 +5,7 @@ import ssl
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 # Re-export SDK types for convenience
 from unifieddatalibrary.types import CollectRequestFull, CollectResponseFull  # noqa: F401
@@ -176,6 +176,45 @@ class EOObservationPublishConfig(BaseModel):
         return self
 
 
+_DEFAULT_INST_STATUS = {"operate": "FMC", "standby": "FMC", "shutdown": "NMC"}
+
+
+class SiteStatusPublishConfig(BaseModel):
+    """Settings for periodic UDL SiteStatus posts."""
+
+    id_site: str = Field(
+        min_length=1,
+        description="UDL-registered site ID sent as `idSite`.",
+    )
+    interval: float = Field(
+        default=60.0,
+        gt=0,
+        allow_inf_nan=False,
+        description=(
+            "Seconds between the starts of SiteStatus samples. A post that overruns is followed "
+            "at once by one fresh sample; missed samples are skipped."
+        ),
+    )
+    classification_marking: str = Field(min_length=1)
+    data_mode: Literal["REAL", "TEST", "SIMULATED", "EXERCISE"]
+    state_mapping: dict[
+        Literal["operate", "standby", "shutdown"], Literal["FMC", "PMC", "NMC", "UNK"]
+    ] = Field(
+        default_factory=dict,
+        validate_default=True,
+        description=(
+            "instStatus for each achieved controller operating state with no transition "
+            "pending; each key overrides its default (operate: FMC, standby: FMC, shutdown: "
+            "NMC). Offline, disabled, ERROR, unknown, and transitioning controllers are not mapped."
+        ),
+    )
+
+    @field_validator("state_mapping", mode="after")
+    @classmethod
+    def _apply_inst_status_defaults(cls, overrides: dict[str, str]) -> dict[str, str]:
+        return {**_DEFAULT_INST_STATUS, **overrides}
+
+
 class PublishConfig(BaseModel):
     """Which UDL record types to publish. CollectResponses are always published."""
     sky_imagery: SkyImageryPublishConfig | None = Field(
@@ -185,6 +224,10 @@ class PublishConfig(BaseModel):
     eo_observation: EOObservationPublishConfig | None = Field(
         default=None,
         description="Upload EOObservation(s); absent=disabled.).",
+    )
+    site_status: SiteStatusPublishConfig | None = Field(
+        default=None,
+        description="Enable periodic SiteStatus posts when configured.",
     )
 
 
@@ -216,7 +259,7 @@ class UDLConfig(BaseModel):
     collect: CollectConfig = Field(default_factory=CollectConfig)
     publish: PublishConfig = Field(
         default_factory=PublishConfig,
-        description="Data delivery: `sky_imagery` and/or `eo_observation` block(s).",
+        description="Data delivery: `sky_imagery`, `eo_observation`, and/or `site_status` block(s).",
     )
 
 

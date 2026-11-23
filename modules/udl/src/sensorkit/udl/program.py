@@ -33,6 +33,7 @@ from sensorkit.udl.models import (
 )
 from sensorkit.udl.publishers import (
     EOObservationPublisher,
+    SiteStatusPublisher,
     SkyImageryPublisher,
     _to_udl_timestamp,
 )
@@ -107,7 +108,8 @@ class UDLProgram:
 
     Polls UDL for CollectRequests assigned to our sensor, executes them as
     StandardCollectTasks, and delivers SkyImagery and/or EOObservations per the
-    publish config (see publishers.py).
+    publish config (see publishers.py). With `publish.site_status`, it also posts
+    the controller's readiness as SiteStatus on its own cadence.
 
     CollectResponse lifecycle: ACCEPTED on receipt, COLLECTED when the task
     finishes executing, COMPLETED once the frame set has been delivered;
@@ -155,6 +157,9 @@ class UDLProgram:
         self._publisher: asyncio.Task | None = None
         self._sky_imagery: SkyImageryPublisher | None = None
         self._eo_observation: EOObservationPublisher | None = None
+
+        # Background SiteStatus poster
+        self._site_status: asyncio.Task | None = None
 
         # Site location (populated from controller)
         self._site: SitePosition | None = None
@@ -345,6 +350,9 @@ class UDLProgram:
                 self._eo_observation.get_collect_request(request)
             await self._eo_observation.start()
 
+        if self.config.publish.site_status:
+            self._site_status = asyncio.create_task(SiteStatusPublisher(self).run())
+
     async def _cancel_collect_request(self, request: CollectRequestFull) -> None:
         """Cancel a CollectRequest whose window has expired."""
         self.tasks.pop(request.id, None)
@@ -368,7 +376,7 @@ class UDLProgram:
                     notes="Interrupted by service shutdown",
                 )
 
-        for task in [self._poller, self._publisher]:
+        for task in [self._poller, self._publisher, self._site_status]:
             if task and not task.done():
                 task.cancel()
 
