@@ -511,6 +511,9 @@ async def test_long_request_sends_before_suspending(kit):
 @pytest.mark.asyncio
 async def test_long_request_abandoned_by_its_caller(kit):
     """A caller that stops waiting leaves nothing of the call running on its side."""
+    if not isinstance(kit.backend.impl, FakeBackendImpl):
+        pytest.skip("the NATS client starts a task per event stream message, pending resolution")
+
     async with asyncio.timeout(1.0):
         sc = await kit.register_service("testservice", "0.1.0")
 

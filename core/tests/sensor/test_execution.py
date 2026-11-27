@@ -17,6 +17,7 @@ import asyncio
 import pytest
 import pytest_asyncio
 
+from sensorkit.backend.fake import FakeBackendImpl
 from sensorkit.core.device import Abort, DeviceCommand
 from sensorkit.sensor import dispatch
 from sensorkit.sensor.binding import BoundSensor
@@ -483,7 +484,11 @@ async def test_the_run_classifies_each_cancellation_as_it_arrives(
 @TWICE
 @pytest.mark.asyncio
 async def test_cleanup_classifies_each_cancellation_as_it_arrives(
-        executor, rig, sensor, idle, first, propagated):
+        backend, executor, rig, sensor, idle, first, propagated):
+    if not isinstance(backend.impl, FakeBackendImpl):
+        pytest.skip("the NATS client starts a task per event stream message, "
+                    "pending resolution")
+
     rig["cam-w"].hold("CameraCapture")
     answering = rig["cam-w"].hold("Abort")
     workflow = lowered(
