@@ -418,5 +418,11 @@ class NATSBackendImpl(BackendImpl):
             )
         except nats.js.errors.KeyWrongLastSequenceError as e:
             raise RevisionError() from e
+        except nats.js.errors.APIError as e:
+            # nats-py maps a stale revision to KeyWrongLastSequenceError on update but not delete.
+            if e.err_code == 10071:
+                raise RevisionError() from e
+
+            raise BackendError() from e
         except nats.errors.Error as e:
             raise BackendError() from e
