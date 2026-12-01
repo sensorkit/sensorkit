@@ -5,6 +5,7 @@ sensorkit:
     - sensorkit.alpaca.service
     - sensorkit.pwi4.service
     - sensorkit.burr.program
+    - sensorkit.otto.program
     - sensorkit.senpai.service
     - sensorkit.slack.service
     - sensorkit.sky_transmission.service
