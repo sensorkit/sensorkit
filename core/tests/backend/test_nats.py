@@ -124,7 +124,11 @@ def start_nats_server(*, jetstream: bool):
     """Start a NATS server container and return its URI."""
     from testcontainers.nats import NatsContainer
 
-    with NatsContainer(jetstream=jetstream) as container:
+    container = NatsContainer()
+    if jetstream:
+        container.with_command("-js")
+
+    with container:
         yield container.nats_uri().replace("localhost", "127.0.0.1")
 
 

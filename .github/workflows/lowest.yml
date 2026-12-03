@@ -1,0 +1,53 @@
+name: Lower bounds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - pyproject.toml
+      - uv.lock
+      - .python-version
+      - .github/workflows/lowest.yml
+  schedule:
+    # Re-resolve weekly to catch incompatibilities introduced by transitive dependency updates.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test minimum dependency versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          enable-cache: true
+          python-version: "3.13"
+          cache-suffix: lowest
+
+      - name: Resolve lowest direct versions
+        # Use the oldest compatible direct versions and the newest compatible transitive versions.
+        run: uv lock --upgrade --resolution lowest-direct
+
+      - name: Install
+        run: uv sync --frozen --all-extras --no-extra systemd --group torch-cpu --dev
+
+      - name: Cache JPL ephemeris
+        uses: actions/cache@v6
+        with:
+          path: de421.bsp
+          key: de421-bsp-${{ runner.os }}
+
+      - name: Fetch JPL ephemeris
+        run: uv run --no-sync python -c "from skyfield.api import load; load('de421.bsp')"
+
+      - name: Run tests
+        run: uv run --no-sync pytest -q --timeout=300

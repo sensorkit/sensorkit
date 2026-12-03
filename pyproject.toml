@@ -34,14 +34,14 @@ dependencies = [
     "anyio>=4.16.0",
     "astropy>=7.1.0",
     "asyncclick==8.1.8",
-    "fastapi>=0.115.12",
+    "fastapi>=0.135.0",
     "httpx>=0.28.0,<1",
     "intervaltree>=3.1.0",
-    "loguru~=0.7",
+    "loguru>=0.7.3,<1",
     "nats-py==2.14",
     "numpy>=2.2.4",
     "pillow>=12.3.0",
-    "pydantic~=2.11",
+    "pydantic>=2.11.5,<3",
     "python-dateutil>=2.9.0.post0",
     "python-dotenv>=1.2.2",
     "pyyaml>=6.0.3",
@@ -82,27 +82,27 @@ node-platform = [
     "ourskyai-node-platform-api>=1.4.61",
 ]
 otto = [
-    "google-auth",
-    "google-api-python-client",
-    "google-auth-oauthlib",
-    "dropbox",
-    "udl-sdk",
+    "google-auth>=2.15.0",
+    "google-api-python-client>=2.34.0",
+    "google-auth-oauthlib>=1.0.0",
+    "dropbox>=12.0.2",
+    "udl-sdk>=0.1.0a23",
 ]
 pwi4 = []
 sdasim = [
     "sdasim>=0.5.0",
 ]
 sky-transmission = [
-    "allclear",
-    "alpyca>=3.1.0",
-    "imageio[pyav]",
-    "matplotlib",
+    "allclear>=0.3.0",
+    "alpyca>=3.1.1",
+    "imageio[pyav]>=2.38.0",
+    "matplotlib>=3.10.3",
 ]
 senpai = [
-    "astro-senpai>=2.3.1",
+    "astro-senpai>=2.8.0",
 ]
 slack = [
-    "slack-sdk",
+    "slack-sdk>=3.0.0",
     "aiohttp>=3.14.3",
 ]
 systemd = [
@@ -114,7 +114,7 @@ thesky-simulator = [
 ]
 webapi = []
 udl = [
-    "udl-sdk",
+    "udl-sdk>=0.1.0a23",
 ]
 
 [dependency-groups]
@@ -145,7 +145,7 @@ dev = [
     "coverage>=7.8.0",
     "cryptography>=50.0.0",
     "pygtrie>=2.5.0",
-    "pytest-asyncio>=0.25.2",
+    "pytest-asyncio>=1.3.0",
     "pytest-cov>=6.1.1",
     "pytest-httpserver>=1.1.2",
     "pytest-mock>=3.14.0",
@@ -166,6 +166,12 @@ torch-cu128 = [
 ]
 
 [tool.uv]
+# Require x86-64 Linux and Windows wheels for packages without source distributions.
+# This keeps uv from choosing a macOS-only PyTorch release during lower-bound tests.
+required-environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
 conflicts = [
     [{ group = "torch-cpu" }, { group = "torch-cu128" }],
 ]

@@ -28,8 +28,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  lower-bounds:
+    name: Lower bounds
+    uses: ./.github/workflows/lowest.yml
+
   draft:
     name: Draft release
+    needs: lower-bounds
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
