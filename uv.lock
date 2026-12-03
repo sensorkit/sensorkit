@@ -367,11 +367,11 @@ wheels = [
 
 [[package]]
 name = "astropy-iers-data"
-version = "0.2026.4.1.15.5.49"
+version = "0.2026.11.30.0.36.9"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/25/af/c4dc0106b7bc003c4e16db575a48d7d16912ea29cfe59c857d433c79d17d/astropy_iers_data-0.2026.4.1.15.5.49.tar.gz", hash = "sha256:0f76474e6a0d6a7cecf086d08dc4c00d0540518fc6e0133a24e13cf7fcae8a53", size = 1929573, upload-time = "2026-04-01T15:06:31.015Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/55/21/22dd4c57dc26bb87c0f43b7600f7ebb0e3f5e4b4d021835052f7d8211241/astropy_iers_data-0.2026.11.30.0.36.9.tar.gz", hash = "sha256:0810c56ba91fb6acdade88f9c74cadce4d44a3489cf4581def36c78d6d9700cd", size = 2012002, upload-time = "2026-11-30T00:37:06.237Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/14/125eb772fc1e8985d4cdc46a7e81a61009eae02492ef62488c53245c9d9f/astropy_iers_data-0.2026.4.1.15.5.49-py3-none-any.whl", hash = "sha256:ca90106817015638234cfeb41a6543d51149d64ab0b495b76863d33411846f25", size = 1986539, upload-time = "2026-04-01T15:06:29.332Z" },
+    { url = "https://files.pythonhosted.org/packages/15/b1/40ed74dedc651e0e70cc9e319b2debeb99edb597053ca8c018b9ccb260e6/astropy_iers_data-0.2026.11.30.0.36.9-py3-none-any.whl", hash = "sha256:f44d7463b149629a97d3fed29ac3767c678d161f22fa98d4fa9070c6f59be435", size = 2009996, upload-time = "2026-11-30T00:37:04.442Z" },
 ]
 
 [[package]]
