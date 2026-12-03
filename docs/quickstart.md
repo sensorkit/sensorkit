@@ -50,7 +50,7 @@ export NATS_URL=nats://localhost:4222
 or, from the cloned repository, use [uv](https://docs.astral.sh/uv/) and prefix commands with `uv run`:
 
 ```bash
-uv sync --all-extras
+uv sync --all-extras --no-extra systemd --group torch-cpu
 export NATS_URL=nats://localhost:4222
 uv run sensorkit service ls
 ```

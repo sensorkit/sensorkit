@@ -124,7 +124,7 @@ uv run zensical serve
 ```bash
 git clone https://github.com/sensorkit/sensorkit.git
 cd sensorkit
-uv sync --all-extras
+uv sync --all-extras --no-extra systemd --group torch-cpu
 
 # Run the test suite. Backend tests are parametrized over the fake backend and a
 # real NATS server in a container; the latter is skipped when Docker is absent.

@@ -62,10 +62,10 @@ Flat frames require `sensor.flat_radiance` in the scene configuration.
 
 ## Usage
 
-The simulator (`sdasim` on PyPI) and its `torch` dependency are an optional
-extra — install it, then run the service:
+Install CPU PyTorch and the `sdasim` extra before starting the camera service.
 
 ```sh
+pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install "sensorkit[sdasim]"
 sensorkit service run sdasimCamera sensorkit.sdasim.service
 ```

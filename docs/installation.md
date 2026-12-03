@@ -38,30 +38,31 @@ pip install "sensorkit[alpaca,pwi4]"     # both
 | `thesky-simulator` | In-process TheSky simulator, no TheSky install needed           |
 | `udl`              | Unified Data Library observing program                          |
 
-To work from a clone of the repository instead, [uv](https://docs.astral.sh/uv/) sets up everything at once:
+### Install from a clone
+
+Use [uv](https://docs.astral.sh/uv/) to install the same extras and CPU PyTorch build as CI.
 
 ```bash
 git clone https://github.com/sensorkit/sensorkit.git && cd sensorkit
-uv sync --all-extras
+uv sync --all-extras --no-extra systemd --group torch-cpu
 uv run sensorkit --help
 ```
 
 ### PyTorch
 
-The `sdasim` extra pulls in PyTorch, which defaults to the CUDA build on Linux (presently around 2.5 GB with its NVIDIA runtime packages).
-
-Using pip, install PyTorch from its CPU index first, and SensorKit will use it:
+The `sdasim` extra depends on PyTorch.
+Install PyTorch from its CPU index first to avoid downloading the CUDA runtime on Linux.
 
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install "sensorkit[sdasim]"
 ```
 
-Using uv, select the CPU build instead with a dependency group:
+From a clone, use the uv dependency group for the PyTorch build you need.
 
 ```bash
-uv sync --all-extras --group torch-cpu     # CPU
-uv sync --all-extras --group torch-cu128   # CUDA, pinned to the cu128 index
+uv sync --all-extras --no-extra systemd --group torch-cpu     # CPU
+uv sync --all-extras --no-extra systemd --group torch-cu128   # CUDA 12.8
 ```
 
 ### SatKit orbital data

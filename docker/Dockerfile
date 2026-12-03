@@ -2,6 +2,8 @@
 FROM python:3.13-slim AS deps
 
 ARG EXTRAS=alpaca,indigo,nina,node-platform,otto,pwi4,slack,thesky,udl
+# Set TORCH_GROUP to torch-cu128 to build the simulator with CUDA.
+ARG TORCH_GROUP=torch-cpu
 
 # git: required at build time for hatch-vcs to resolve the version.
 # build-essential: some deps ship no linux/arm64 wheel and must compile from
@@ -22,7 +24,11 @@ ENV UV_PROJECT_ENVIRONMENT=/usr/local
 COPY pyproject.toml hatch_build.py uv.lock README.md ./
 # --locked (not --frozen): install exactly the lock, and fail the build if it has
 # drifted from pyproject.toml — so a forgotten `uv lock` is caught in CI.
-RUN uv sync --locked --no-install-project --no-dev --extra $EXTRAS
+RUN set --; \
+    case ",$(printf '%s' "$EXTRAS" | tr '[:upper:]' '[:lower:]')," in \
+        *,sdasim,*) set -- --group "$TORCH_GROUP" ;; \
+    esac; \
+    uv sync --locked --no-install-project --no-dev --extra "$EXTRAS" "$@"
 
 # --- Project stage: build + install only sensorkit into a clean /staging tree ---
 FROM deps AS builder
