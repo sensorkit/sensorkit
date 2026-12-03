@@ -75,6 +75,8 @@ Install only what your site uses:
 pip install "sensorkit[alpaca,pwi4]"
 ```
 
+For observatory deployments, use the [dependency pins for your SensorKit release](docs/installation.md#pinned-installs-for-production).
+
 SensorKit requires Python 3.13+ and a NATS server with JetStream enabled:
 
 ```bash

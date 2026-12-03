@@ -65,6 +65,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: uv run --no-project --with packaging python .github/scripts/next_version.py
 
+      - name: Export constraints
+        # Match the extras and CPU PyTorch build installed by the CI test job.
+        run: uv export --locked --all-extras --no-extra systemd --group torch-cpu --no-dev --no-emit-project --no-hashes > constraints.txt
+
       - name: Create draft release
         id: draft
         env:
@@ -78,7 +82,7 @@ jobs:
             flags+=(--prerelease)
           fi
 
-          url=$(gh release create "$TAG" "${flags[@]}")
+          url=$(gh release create "$TAG" "${flags[@]}" constraints.txt)
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Summarize
@@ -92,5 +96,6 @@ jobs:
             echo
             echo "- prerelease: $PRERELEASE"
             echo "- commit: $GITHUB_SHA"
+            echo "- $(grep -c '==' constraints.txt) dependency version pins in constraints.txt"
             echo "- [review and publish]($URL)"
           } >> "$GITHUB_STEP_SUMMARY"

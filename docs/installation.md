@@ -38,6 +38,25 @@ pip install "sensorkit[alpaca,pwi4]"     # both
 | `thesky-simulator` | In-process TheSky simulator, no TheSky install needed           |
 | `udl`              | Unified Data Library observing program                          |
 
+### Pinned installs for production
+
+For an observatory deployment, install a specific SensorKit version with the `constraints.txt` attached to its [GitHub release](https://github.com/sensorkit/sensorkit/releases).
+The file pins the runtime dependency versions from the CI lockfile, including CPU PyTorch for `sdasim`.
+SensorKit pins `systemd-python` separately in its package metadata.
+
+Create a dedicated virtual environment and replace `X.Y.Z` in both places with the release version.
+
+```bash
+python -m venv sensorkit-venv
+sensorkit-venv/bin/python -m pip install "sensorkit[alpaca,pwi4]==X.Y.Z" \
+    -c https://github.com/sensorkit/sensorkit/releases/download/vX.Y.Z/constraints.txt
+```
+
+On Windows, use `sensorkit-venv\Scripts\python.exe`.
+
+For each upgrade, create a new virtual environment and use the new release's constraints file.
+The Docker build uses the repository's `uv.lock` for its dependency versions.
+
 ### Install from a clone
 
 Use [uv](https://docs.astral.sh/uv/) to install the same extras and CPU PyTorch build as CI.
@@ -56,6 +75,14 @@ Install PyTorch from its CPU index first to avoid downloading the CUDA runtime o
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install "sensorkit[sdasim]"
+```
+
+For a pinned install, add the PyTorch CPU index so pip can find the wheel specified in `constraints.txt`.
+
+```bash
+pip install "sensorkit[sdasim]==X.Y.Z" \
+    --extra-index-url https://download.pytorch.org/whl/cpu \
+    -c https://github.com/sensorkit/sensorkit/releases/download/vX.Y.Z/constraints.txt
 ```
 
 From a clone, use the uv dependency group for the PyTorch build you need.
