@@ -64,6 +64,20 @@ uv sync --all-extras --group torch-cpu     # CPU
 uv sync --all-extras --group torch-cu128   # CUDA, pinned to the cu128 index
 ```
 
+### SatKit orbital data
+
+SatKit fetches orbital data when first needed, including the JPL ephemeris used for numerical orbit propagation.
+To prepare a site for offline operation, populate its data directory on a connected host.
+
+```bash
+export SATKIT_DATA=/var/lib/sensorkit/satkit
+sensorkit reference-data update
+```
+
+From a checkout, prefix the command with `uv run`.
+Set `SATKIT_DATA` to the provisioned directory in each service that uses SatKit.
+Use one scheduled update per shared directory to keep the Earth orientation and space weather tables current.
+
 ## Start NATS
 
 The simplest way to run NATS locally is Docker:

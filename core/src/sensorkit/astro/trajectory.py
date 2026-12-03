@@ -66,7 +66,7 @@ class OrbitalTrajectory(Trajectory):
         )
         return OrbitalTrajectory(
             StateVector(
-                result.time.as_datetime(),
+                result.time.to_datetime(),
                 Cartesian(*result.pos),
                 Cartesian(*result.vel),
             ),
@@ -80,7 +80,7 @@ class OrbitalTrajectory(Trajectory):
             else [satkit.time.from_datetime(e) for e in epochs]
         )
         vecs = np.array([self._result.interp(t) for t in times])
-        jds = np.array([t.as_jd() for t in times])
+        jds = np.array([t.to_jd() for t in times])
         gcrs = _gcrs_cartesian(vecs[:, :3], vecs[:, 3:], jds)
         return gcrs[0] if epochs is None else gcrs
 
@@ -107,7 +107,7 @@ class TLETrajectory(Trajectory):
             q = satkit.frametransform.qteme2gcrf(t)
             pos.append(q * teme_p)
             vel.append(q * teme_v)
-            jds.append(t.as_jd())
+            jds.append(t.to_jd())
 
         gcrs = _gcrs_cartesian(np.array(pos), np.array(vel), np.array(jds))
         return gcrs[0] if epochs is None else gcrs

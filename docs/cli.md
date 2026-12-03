@@ -6,11 +6,29 @@ sensorkit <group> <command> [options] [args]
 
 !!! warning "This interface will change substantially"
 
-    The CLI is due for a major overhaul in the near future. With little exception, the commands on this page will be rewritten — expect new names, groupings, and flags. Use it freely at the terminal, but avoid building long-lived scripts against the current command set.
+    The configuration and service control commands may change during the CLI overhaul. Pin the SensorKit version in scripts that depend on their current names and options.
 
-The CLI talks to a running system over NATS (`NATS_URL`, default `nats://127.0.0.1:4222`). A `.env` file in the working directory is loaded automatically, so it's a good place for `NATS_URL` and `SENSORKIT_CONFIG`.
+Commands that read or control a running system connect over NATS (`NATS_URL`, default `nats://127.0.0.1:4222`). A `.env` file in the working directory is loaded automatically, so it's a good place for `NATS_URL` and `SENSORKIT_CONFIG`.
 
 Every command supports `--help`.
+
+---
+
+## `reference-data`
+
+```bash
+sensorkit reference-data update
+```
+
+The shorter form is `sensorkit refdata update`.
+
+Download or refresh the JPL ephemeris, Earth orientation tables, and space weather data used by SatKit.
+The command prints the destination and exits with an error if SatKit reports a failed update.
+It runs independently of NATS and site configuration.
+
+Set `SATKIT_DATA` to choose a shared directory, or let SatKit use the running account's default data directory.
+For site deployments, schedule one updater per shared directory.
+See [SatKit orbital data](installation.md#satkit-orbital-data).
 
 ---
 

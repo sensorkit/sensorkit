@@ -46,7 +46,8 @@ dependencies = [
     "python-dotenv>=1.2.2",
     "pyyaml>=6.0.3",
     "rich>=14.0.0",
-    "satkit>=0.8.3",
+    # SatKit 0.24 returns a list when parsing a single TLE.
+    "satkit>=0.23.0,<0.24",
     "skyfield>=1.53",
     "tzdata>=2025.2",
     "uuid-utils>=0.11.0",

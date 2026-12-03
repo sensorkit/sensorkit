@@ -3206,33 +3206,21 @@ wheels = [
 
 [[package]]
 name = "satkit"
-version = "0.15.0"
+version = "0.23.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
-    { name = "satkit-data" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e4/8b/4ca29a575ec2cb5a58d47924ba26d33b10cb7e25efd8c4481511c144805e/satkit-0.15.0.tar.gz", hash = "sha256:4febaa6cc6f45c6e72745a28769aa523a8a29adcbffbeb0d3bc26ef66f46447d", size = 247190, upload-time = "2026-03-29T17:15:04.374Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/96/a4/973b6ff2c07169ab98b242e64082f147de0960a137214c9494c5dde1c40e/satkit-0.23.1.tar.gz", hash = "sha256:84960b8674b73458fd3c8917faeb276db139d4a869ed05f5bd4f6eac633b77c0", size = 839845, upload-time = "2026-09-24T20:23:38.734Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8f/32/5e01b8838449e452374f603589436ba279e53e3113a5c9ca594f37fab078/satkit-0.15.0-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:b8840148b986d3f27366748a5daa36c16da6358cce2f2b9d515b93203d648476", size = 2182706, upload-time = "2026-03-29T17:14:48.162Z" },
-    { url = "https://files.pythonhosted.org/packages/95/c2/c77b22a6418157e0a120fd5f6d116aaf35ea2318280260531ad12df6ba87/satkit-0.15.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:921d06374c06fed5ff65f0b8c364b218d372f79231820ddb7153f044c4623c80", size = 2039471, upload-time = "2026-03-29T17:14:49.58Z" },
-    { url = "https://files.pythonhosted.org/packages/a2/70/31a8978d61c8f69d428e1d09b4e01503b90bcb5d35142a679d6f5831f983/satkit-0.15.0-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:02c4157493528fcc84c4a0d92c36dda395e239e73883219a32f003b3936313ca", size = 2195985, upload-time = "2026-03-29T17:14:51.035Z" },
-    { url = "https://files.pythonhosted.org/packages/c4/3b/9202521f8286e0580bdad4ffec1292ad78baa63a28ba329082a18f432229/satkit-0.15.0-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:51d1d694a5caace657ae3da05f77ed48b27b1e8cb04aad09752e8e4d4e4461b8", size = 2260938, upload-time = "2026-03-29T17:14:52.471Z" },
-    { url = "https://files.pythonhosted.org/packages/ef/ae/5a90d4770bbfb38009d2466d722b6984d0a6ae5e045e6d8b951b453e74fc/satkit-0.15.0-cp313-cp313-win_amd64.whl", hash = "sha256:4c609e2d1354d2e0d3c50bf4bd53ab719f2b52dd0153842a0c90dc7a1b8aba3a", size = 2010544, upload-time = "2026-03-29T17:14:53.972Z" },
-    { url = "https://files.pythonhosted.org/packages/17/79/8b845ed558153486f6add92f491ce658e5df4f33d4fea6a18102a1f6dd04/satkit-0.15.0-cp314-cp314-macosx_10_13_x86_64.whl", hash = "sha256:2646ca1103d5dde4222959f0d417a1d3aafa6f3d1627bf0bd42a1d3b2d518649", size = 2183706, upload-time = "2026-03-29T17:14:55.383Z" },
-    { url = "https://files.pythonhosted.org/packages/ea/fe/b7bfdb5d22838ade8c036ab5191fbfbe0f7cf0c9a7cc7f6a1514aa0b3935/satkit-0.15.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:bb8cfb3b6f81d0a74e647ff2b9ec82b2b7f96f727403144850acba0f99c49708", size = 2040757, upload-time = "2026-03-29T17:14:56.869Z" },
-    { url = "https://files.pythonhosted.org/packages/83/97/55e3d7e5f5842627baa3b6aac5626856fdc3ab58bffb67a33ed6c6b9e0c1/satkit-0.15.0-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:1caeef6ed14e3c110e66f2f1a8450b6f6c1ada75ee99aba3704190562e5e3239", size = 2197981, upload-time = "2026-03-29T17:14:59.04Z" },
-    { url = "https://files.pythonhosted.org/packages/d5/f1/282aad764efa646cf0b5543bc7e03bba3ebceaedf37063e22f51859543f6/satkit-0.15.0-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:a9a03c2869595fe25e9567a4bd5c1f77fac166645e8ed4da8a74ffdb42e7d568", size = 2261735, upload-time = "2026-03-29T17:15:00.744Z" },
-    { url = "https://files.pythonhosted.org/packages/d9/a6/412f5a2700f3fdf81eb96658eded85a601f616dfd5c61b1d8b46dea61149/satkit-0.15.0-cp314-cp314-win_amd64.whl", hash = "sha256:2ffb01ca9ada06ef01308bafc63bec49432d20c403090f7aa80cd9a7b8d5a329", size = 2072536, upload-time = "2026-03-29T17:15:02.53Z" },
-]
-
-[[package]]
-name = "satkit-data"
-version = "0.9.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f8/a4/dcc82dd86a944161e5f18905dfcaf557583c376a67214d6d7c55f0cadc1e/satkit_data-0.9.0.tar.gz", hash = "sha256:5b64daabe9ba4776e883a354347f8e3498b6b4939e4018e38047560f79965c89", size = 104680873, upload-time = "2026-02-24T01:27:32.437Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/88/eb/02b911323a3cf974d618db3ff51f2452284087dd6ea6fc113156292b422f/satkit_data-0.9.0-py3-none-any.whl", hash = "sha256:a77aed96c99c1f3fc7c03311af79c3b922dc169975630960800eaf9a04af5c48", size = 104731692, upload-time = "2026-02-24T01:27:26.463Z" },
+    { url = "https://files.pythonhosted.org/packages/07/9d/92fc88a4ce00521bdf7dd22ac05f39ec484455581202163c4ba32564f5ba/satkit-0.23.1-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:209a9b62fb2a50034a5127595f8513a0cbe320ca925a9dbd9aaabec3a470010e", size = 2874639, upload-time = "2026-09-24T20:23:24.41Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/8b/f448c602be0fddcd3b34e5d3a3ca7c7c31fcc1faf5914bd00616e6d91a85/satkit-0.23.1-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:0a292136bfd8d2c0aea4714d597e37b88a7d11e70562f89284508c000b5562d1", size = 3098351, upload-time = "2026-09-24T20:23:26.303Z" },
+    { url = "https://files.pythonhosted.org/packages/df/31/66854cce5b7c28262ebb7397261fb1f90f191d6a12db399a3b2d8507d323/satkit-0.23.1-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:8eaa64e717a9ecbfb3fd6421722e0a24df29951a74506d46656cfce2c64e5799", size = 3293552, upload-time = "2026-09-24T20:23:28.245Z" },
+    { url = "https://files.pythonhosted.org/packages/ed/a7/93c0a513e13789a431bbf354739d3dec62fddec3a87013bbba1d40a8d82f/satkit-0.23.1-cp313-cp313-win_amd64.whl", hash = "sha256:5960d1960603f3c52ef1445f1fdf77205322f6ec1b45e4d3cee4d26ec71a0e10", size = 3088100, upload-time = "2026-09-24T20:23:29.872Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/a5/df70e1d5a00b25eb07275deeb18a487463b9526256745d6df516d7599392/satkit-0.23.1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:a54367b7e802e69ccd9aa576baf06f2f79eaadb16904d6a120e92a5376aac91f", size = 2873788, upload-time = "2026-09-24T20:23:31.846Z" },
+    { url = "https://files.pythonhosted.org/packages/e9/0f/33bef864bd6e224f68f3710c55a3bd16c0b01034913f7aa277c2a96b2899/satkit-0.23.1-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:f307508837707f92672a3785e5a782151f4bd6ddd7f50b576d4574f39ac8e832", size = 3098764, upload-time = "2026-09-24T20:23:33.585Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/45/f9781ded9b88baa100d3fa00647c60e6a430a49ff76af64a47efb75d76e0/satkit-0.23.1-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:bbbae68fd9bd8b7b41bbd592f2403b97c4ac5f2f56b7e3e34508a826d893fec8", size = 3291691, upload-time = "2026-09-24T20:23:35.307Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/ad/8538d7bfd549f7956fdf068710c093185ef592571cc5c34d23d21a83a556/satkit-0.23.1-cp314-cp314-win_amd64.whl", hash = "sha256:fb49fe68c2229521ea608733e59dfc4cd14eb731f36de792b0b50d87a43f0c88", size = 3172022, upload-time = "2026-09-24T20:23:37.043Z" },
 ]
 
 [[package]]
@@ -3517,7 +3505,7 @@ requires-dist = [
     { name = "python-dotenv", specifier = ">=1.2.2" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "rich", specifier = ">=14.0.0" },
-    { name = "satkit", specifier = ">=0.8.3" },
+    { name = "satkit", specifier = ">=0.23.0,<0.24" },
     { name = "sdasim", marker = "extra == 'sdasim'", specifier = ">=0.5.0" },
     { name = "skyfield", specifier = ">=1.53" },
     { name = "slack-sdk", marker = "extra == 'slack'" },
