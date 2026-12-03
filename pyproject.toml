@@ -35,9 +35,11 @@ dependencies = [
     "astropy>=7.1.0",
     "asyncclick==8.1.8",
     "fastapi>=0.115.12",
+    "httpx>=0.28.0,<1",
     "intervaltree>=3.1.0",
     "loguru~=0.7",
     "nats-py==2.14",
+    "numpy>=2.2.4",
     "pillow>=12.3.0",
     "pydantic~=2.11",
     "python-dateutil>=2.9.0.post0",
@@ -64,7 +66,6 @@ sensorkit = "sensorkit.cli.__main__:root"
 filesys = []
 alpaca = [
     "alpyca>=3.1.1",
-    "numpy>=1.24.0",
 ]
 autoslew = [
     "sensorkit[alpaca]",
@@ -75,9 +76,7 @@ burr = [
 indigo = [
     "websockets>=14.0",
 ]
-nina = [
-    "httpx",
-]
+nina = []
 node-platform = [
     "ourskyai-node-platform-api>=1.4.61",
 ]
@@ -88,11 +87,8 @@ otto = [
     "dropbox",
     "udl-sdk",
 ]
-pwi4 = [
-    "httpx",
-]
+pwi4 = []
 sdasim = [
-    "numpy>=1.24.0",
     "sdasim>=0.5.0",
 ]
 sky-transmission = [
@@ -118,7 +114,6 @@ thesky-simulator = [
 webapi = []
 udl = [
     "udl-sdk",
-    "httpx",
 ]
 
 [dependency-groups]
@@ -148,7 +143,6 @@ dev = [
     {include-group = "docs"},
     "coverage>=7.8.0",
     "cryptography>=50.0.0",
-    "httpx>=0.28.0",
     "pygtrie>=2.5.0",
     "pytest-asyncio>=0.25.2",
     "pytest-cov>=6.1.1",
