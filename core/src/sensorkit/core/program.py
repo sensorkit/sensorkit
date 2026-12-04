@@ -107,6 +107,9 @@ class ProgramTaskingState(Event):
         Full executions retain their reported running state. Bare task IDs provide no
         execution state. Legacy reports carry no session identity.
         """
+        # TODO: Remove this decoder and its legacy test cases after dropping direct upgrades
+        # from releases that wrote executing_task or executing_task_id. First migrate or expire
+        # supported NATS snapshots, events, and backups containing either field.
         if not isinstance(data, dict) or not {"executing_task", "executing_task_id"} & data.keys():
             return data
 

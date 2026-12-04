@@ -131,11 +131,16 @@ class ProgramImpl(EntityImpl, ProgramInterface):
             logger.debug("initializing program state")
             await self.kv_put_model(self._state)
 
-        if self._state.tasking_state.loop_state is not None:
-            # A restarted program has no live tasking session.
+        tasking = self._state.tasking_state
+        execution = tasking.execution_state
+
+        # Restart ends the program's tasking session. The controller may still be running the task.
+        if execution is not None and execution.executing:
+            await self._update_state("tasking_state", ProgramTaskingState())
+        elif tasking.loop_state is not None:
             await self._update_state(
                 "tasking_state",
-                ProgramTaskingState(execution_state=self._state.tasking_state.execution_state),
+                ProgramTaskingState(execution_state=execution),
             )
 
         if self._state.active_state.active:

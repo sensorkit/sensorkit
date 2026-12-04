@@ -1982,6 +1982,59 @@ def test_legacy_executing_task_migrates_to_execution_state():
     assert state.execution_state.execution == execution
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("legacy_snapshot", "executing"),
+    [
+        # TODO: Remove this case with the decoder for persisted executing_task fields.
+        pytest.param(True, True, id="b3-running"),
+        pytest.param(False, True, id="current-running"),
+        pytest.param(False, False, id="current-finished"),
+    ],
+)
+async def test_program_restart_keeps_only_terminal_execution(
+    kit, service_context, legacy_snapshot, executing
+):
+    execution = TaskExecution(
+        task=CollectTask(), task_id=uuid.uuid7(), controller_id="mycontroller"
+    )
+    finished = None if executing else TaskFinishInfo()
+
+    if legacy_snapshot:
+        tasking_state = {"executing_task": execution.model_dump(mode="json")}
+    else:
+        tasking_state = ProgramTaskingState(
+            loop_state=TaskingLoopState(
+                session_id=uuid.uuid7(), stage="execution" if executing else "post_task"
+            ),
+            execution_state=TaskExecutionState(
+                executing=executing, execution=execution, finished=finished
+            ),
+        ).model_dump(mode="json")
+
+    snapshot = {
+        "enable_state": {"enabled": True, "controller": "mycontroller"},
+        "active_state": {"active": True, "origin": "request"},
+        "tasking_state": tasking_state,
+    }
+    program = kit.program("myprogram")
+    kv = kit.backend.key_value(program.entity)
+    await kv.update(ProgramState.__name__, json.dumps(snapshot).encode())
+    await service_context.register_program("myprogram")
+    recovered = await program.kv_get_model(ProgramState)
+
+    assert not recovered.active_state.active
+    assert recovered.tasking_state.loop_state is None
+    if executing:
+        assert recovered.tasking_state.execution_state is None
+    else:
+        retained = recovered.tasking_state.execution_state
+        assert retained is not None
+        assert retained.execution == execution
+        assert retained.finished == finished
+        assert not retained.executing
+
+
 def test_legacy_program_state_loads_from_kv_json():
     """A full legacy ProgramState snapshot deserialises from JSON without error."""
     legacy = {
