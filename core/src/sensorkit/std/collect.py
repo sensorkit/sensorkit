@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal, Optional, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 import sensorkit.api as sk
 from sensorkit.astro.common import ReferenceFrame
@@ -39,6 +39,14 @@ class CameraParameterSet(BaseModel):
     gain: Optional[float] = Field(default=None)
     binning_x: Optional[int] = Field(default=None)
     binning_y: Optional[int] = Field(default=None)
+
+    @field_validator("frame_type", mode="before")
+    @classmethod
+    def _read_legacy_frame_type(cls, value: object) -> object:
+        # TODO: Remove this validator and its legacy test cases after dropping support for
+        # callers and direct upgrades that can supply a null frame_type. First migrate or expire
+        # supported NATS snapshots, events, and backups containing null frame types.
+        return FrameType.LIGHT if value is None else value
 
 
 @sk.declare_keyword(key="Collect")

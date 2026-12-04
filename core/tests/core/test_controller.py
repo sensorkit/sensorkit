@@ -41,6 +41,8 @@ from sensorkit.core.task import (
     StandbyTask,
     TaskExecution,
 )
+from sensorkit.std.collect import StandardCollectTask
+from sensorkit.std.instrument import FrameType
 
 OPERATE = InternalControllerState.OPERATE
 STANDBY = InternalControllerState.STANDBY
@@ -2408,6 +2410,49 @@ def test_legacy_task_execution_event_replays_through_registry():
     assert isinstance(event.execution, TaskExecution)
     assert isinstance(event.execution.task, InitTask)
     assert event.execution.task_id == _LEGACY_TASK_ID
+
+
+# TODO: Remove this test with the validator for legacy null frame types.
+@pytest.mark.asyncio
+async def test_b3_controller_restores_finished_collect(kit, service_context):
+    task_id = str(uuid.uuid7())
+    controller = kit.controller("b3-controller")
+    task = {
+        "task_type": "standard_collect",
+        "target": {"target_type": "catalog", "object": "Vega"},
+        "camera_params": {"frame_type": None, "integration_time_seconds": 2, "frame_count": 1},
+    }
+    keywords = {
+        "TaskInfo": {"task_id": task_id, "controller_id": "b3-controller", "task": task},
+    }
+    snapshot = {
+        "enable_state": {"enabled": True},
+        "operating_state": {"current": "operate"},
+        "execution_state": {
+            "executing": False,
+            "finished": {"timestamp": "2026-09-01T00:00:00Z"},
+            "execution": {
+                "task": task,
+                "task_id": task_id,
+                "controller_id": "b3-controller",
+                "context": keywords,
+            },
+        },
+    }
+    kv = kit.backend.key_value(controller.entity)
+    await kv.update(ControllerState.__name__, json.dumps(snapshot).encode())
+    await service_context.register_controller("b3-controller")
+    recovered = await controller.kv_get_model(ControllerState)
+
+    assert recovered.operating_state.current == UNKNOWN
+    assert recovered.execution_state.finished is not None
+    assert not recovered.execution_state.finished.aborted
+    execution = recovered.execution_state.execution
+    assert execution is not None
+    assert str(execution.task_id) == task_id
+    assert isinstance(execution.task, StandardCollectTask)
+    assert execution.task.exposures[0].frame_type == FrameType.LIGHT
+    assert execution.model_dump(mode="json")["context"] == keywords
 
 
 def test_current_task_execution_state_roundtrips_unchanged():
