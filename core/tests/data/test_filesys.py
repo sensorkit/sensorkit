@@ -3,6 +3,7 @@ import asyncio
 import json
 import pathlib
 import tempfile
+import uuid
 
 import aiofile
 import pytest
@@ -120,6 +121,37 @@ async def test_write_file_no_outgoing():
         async with aiofile.async_open(file_path, "rb") as f:
             content = await f.read()
             assert content == test_data
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("context_keywords", "suffix", "filename"),
+    [
+        (
+            (FileInfo(path="explicit.txt"), FileNameTemplate(template="template.txt")),
+            ".fits",
+            "explicit.txt",
+        ),
+        ((FileNameTemplate(template="template.txt"),), ".fits", "template.txt"),
+        ((), ".fits", None),
+        ((), "", None),
+    ],
+)
+async def test_write_file_name_precedence(tmp_path, context_keywords, suffix, filename):
+    writer = WriteFile(directory=str(tmp_path), suffix=suffix)
+    incoming = DataFlow()
+    context = Context(*context_keywords)
+
+    await asyncio.gather(writer.process([incoming], []), incoming.send(context, b"data"))
+
+    path = context[FileInfo].path
+    assert path.parent == tmp_path
+    assert path.read_bytes() == b"data"
+    if filename is not None:
+        assert path.name == filename
+    else:
+        assert path.suffix == suffix
+        assert uuid.UUID(path.stem).version == 4
 
 
 @pytest.mark.asyncio

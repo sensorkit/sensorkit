@@ -8,6 +8,7 @@ by watching the directory, so sweep metadata crosses the file as FITS cards.
 import asyncio
 import contextlib
 import importlib.resources
+import uuid
 from datetime import UTC, datetime
 
 import pytest
@@ -20,7 +21,7 @@ from sensorkit.core.controller import ControllerState
 from sensorkit.core.device import DeviceCommand
 from sensorkit.core.impl.controller import ControllerImpl
 from sensorkit.data.context import Context
-from sensorkit.data.filesys import FileInfo, ReadFile, WatchDirectory, WriteFile
+from sensorkit.data.filesys import ReadFile, WatchDirectory, WriteFile
 from sensorkit.data.fits import ArrayInfo, ArrayToFITS, BuildFITSHeader
 from sensorkit.data.graph import DataGraph
 from sensorkit.data.local import AppSink, AppSource
@@ -63,6 +64,7 @@ class Bench:
         self.received: dict[str, list[DeviceCommand]] = {"mount": [], "foc": [], "cam": []}
 
     async def serve(self, service_context, raw):
+        self.raw = raw
         mount = await service_context.register_device("mount")
 
         async def point(command: DeviceCommand):
@@ -86,7 +88,10 @@ class Bench:
                     "source": AppSource(output=["header"]),
                     "header": BuildFITSHeader(include="all", output=["fits"]),
                     "fits": ArrayToFITS(output=["write"]),
-                    "write": WriteFile(directory=str(raw)),
+                    "write": WriteFile(
+                        directory=f"{raw.as_posix()}/{{Program.id or 'manual'}}/{{Task.controller_id}}",
+                        suffix=".fits",
+                    ),
                 }
             )
         )
@@ -109,7 +114,6 @@ class Bench:
                 frame_type=command.frame_type,
             ),
             ArrayInfo.from_array(pixels),
-            FileInfo(path=f"focus-{len(self.received['cam'])}.fits"),
         )
         self.graph.app_source().produce(context, pixels.tobytes())
 
@@ -136,7 +140,9 @@ async def bench(kit, service, service_context, tmp_path, recorder):
     await kit.entity("senpai").kv_put_model(
         DataGraph(
             nodes={
-                "source": WatchDirectory(directory=str(raw), match="*.fits", output=["read"]),
+                "source": WatchDirectory(
+                    directory=str(raw), match="*.fits", recursive=True, output=["read"]
+                ),
                 "read": ReadFile(output=["sink"]),
                 "sink": AppSink(),
             }
@@ -207,3 +213,6 @@ async def test_autofocus_moves_to_the_best_focus_senpai_finds(bench):
     assert bench.published.of(SenpaiResult) == []
     assert bench.received["mount"] == []
     assert bench.position == final
+    files = list((bench.raw / "manual" / "sensor").glob("*.fits"))
+    assert len(files) == len(POSITIONS)
+    assert all(uuid.UUID(path.stem).version == 4 for path in files)

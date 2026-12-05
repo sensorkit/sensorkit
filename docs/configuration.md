@@ -204,7 +204,10 @@ Built-in operations include:
 | `write_file` / `read_file` | Write to / read from disk                               |
 | `watch_directory`   | Source files appearing in a directory                          |
 
-Output naming is controlled by the `FileNameTemplate` context value, typically set under `automation.contexts` so it applies to every collect task:
+The `write_file` op uses `File.path` when present, then `FileNameTemplate`, then a generated UUID filename.
+Set `suffix: ".fits"` on the writer to give generated names a FITS extension.
+A `FileNameTemplate` supplies the complete filename, including any extension.
+You can set the template under `automation.contexts` so it applies to every collect task:
 
 ```yaml
 automation:

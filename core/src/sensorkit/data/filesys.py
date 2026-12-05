@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import os
 import pathlib
+import uuid
 from collections.abc import AsyncGenerator
 from fnmatch import fnmatch
 from typing import Literal
@@ -146,6 +147,8 @@ class WriteFile(DataOp):
         directory: Base output directory, resolved against context (e.g.
             "{program_name}"). When None, relative paths and templates resolve under the
             current working directory.
+        suffix: File extension for generated UUID names, including the leading dot.
+            Defaults to an empty string.
         max_chunk_size: Maximum number of bytes read from the stream per chunk.
 
     Expects context:
@@ -155,20 +158,19 @@ class WriteFile(DataOp):
         FileNameTemplate (optional): A naming template resolved into a name under
             `directory`, used only when no FileInfo is present.
 
-        One of FileInfo or FileNameTemplate must be present.
-
     Supplies context:
-        FileInfo: Created from FileNameTemplate when no FileInfo was present.
+        FileInfo: Created from FileNameTemplate or a generated UUID name when no FileInfo
+            was present.
 
     Mutates context:
         FileInfo: Path rewritten to the resolved output location.
 
     Raises:
-        ValueError: If neither FileInfo nor FileNameTemplate is present, or if
-            the resolved path is absolute while `directory` is also set.
+        ValueError: If the resolved path is absolute while `directory` is also set.
     """
     op: Literal["write_file"] = "write_file"
     directory: str | None = None
+    suffix: str = ""
     max_chunk_size: int = 2**16
 
     async def process(self, incoming: list[DataFlow], outgoing: list[DataFlow]):
@@ -186,25 +188,21 @@ class WriteFile(DataOp):
         info = context.get(FileInfo)
 
         if info is None:
-            # No FileInfo, so look for a FileNameTemplate to resolve the name.
             template = context.get(FileNameTemplate)
-
             if template is None:
-                raise ValueError("WriteFile requires a FileInfo or FileNameTemplate in context")
-
-            info = FileInfo(path=pathlib.Path(context.resolve(template.template, as_type=str)))
+                path = pathlib.Path(str(uuid.uuid4())).with_suffix(self.suffix)
+            else:
+                path = pathlib.Path(context.resolve(template.template, as_type=str))
+            info = FileInfo(path=path)
             context.set(info)
 
-        # Make sure we don't have two absolute paths.
-        if info.path.is_absolute():
-            if self.directory is not None:
-                raise ValueError(
-                    f"ambiguous write location: FileInfo.path is absolute ({info.path}) "
-                    f"but WriteFile.directory is also set ({self.directory!r})"
-                )
-        else:
-            # Update the path, applying our base directory.
+        if not info.path.is_absolute():
             info.path = base / info.path
+        elif self.directory is not None:
+            raise ValueError(
+                f"ambiguous write location: FileInfo.path is absolute ({info.path}) "
+                f"but WriteFile.directory is also set ({self.directory!r})"
+            )
 
         # Ensure the output directory exists before opening the writer.
         await asyncio.to_thread(info.path.parent.mkdir, parents=True, exist_ok=True)
