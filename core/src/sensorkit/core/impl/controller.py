@@ -54,6 +54,7 @@ from sensorkit.core.controller import (
 from sensorkit.core.device import DeviceClient
 from sensorkit.core.entity import ControllerDetails, EntityInfo, InstrumentInfo
 from sensorkit.core.impl.entity import EntityImpl
+from sensorkit.core.program import ProgramInfo
 from sensorkit.core.state import StateUpdate
 from sensorkit.core.task import RecoverTask, Task, TaskExecution, TaskInfo
 from sensorkit.data.context import Context, ContextSubscription
@@ -263,6 +264,10 @@ class TaskRun:
         execution.context.set(
             TaskInfo(task=task, id=execution.task_id, controller_id=controller_id)
         )
+
+        if execution.context.get(ProgramInfo) is None:
+            # Supply a Program keyword with id=None so context expressions can read Program.id.
+            execution.context.set(ProgramInfo(id=None))
 
         return cls(execution, submitted)
 

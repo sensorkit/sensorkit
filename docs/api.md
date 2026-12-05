@@ -453,7 +453,8 @@ Cameras report `ExposureInfo` under the keyword key `Exposure`, so expressions s
 
 Each task a program submits carries `ProgramInfo` under the keyword key `Program`.
 It replaces any `Program` value from the task factory or configured task contexts.
-Configuration expressions use `Program.id`; Python code can access the keyword through `context[ProgramInfo]`.
+When a submitted task has no `Program`, the controller adds `ProgramInfo(id=None)` to its working context.
+Configuration expressions use `Program.id`, and Python code can access the keyword through `context[ProgramInfo]`.
 
 ---
 

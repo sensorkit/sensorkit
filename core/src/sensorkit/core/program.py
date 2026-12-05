@@ -52,12 +52,13 @@ class ProgramOffering(BaseModel):
 
 @declare_keyword(key="Program")
 class ProgramInfo(BaseModel):
-    """Keyword identifying the program that submitted a task."""
+    """Keyword identifying the program that submitted a task, if any."""
 
-    id: str
+    id: str | None
 
     def get_fits_cards(self):
-        yield "SKPROG", (self.id, "SensorKit program name")
+        if self.id is not None:
+            yield "SKPROG", (self.id, "SensorKit program name")
 
 
 class ProgramEnableState(Event):

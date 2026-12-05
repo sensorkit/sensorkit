@@ -650,6 +650,7 @@ def test_program_info_keyword():
     assert set(KeywordDict(info)) == {"Program"}
     assert context.resolve("=Program.id") == "myprogram"
     assert dict(info.get_fits_cards()) == {"SKPROG": ("myprogram", "SensorKit program name")}
+    assert dict(ProgramInfo(id=None).get_fits_cards()) == {}
 
 
 @pytest.mark.asyncio

@@ -20,6 +20,7 @@ from sensorkit.core.controller import (
     InternalControllerState,
     TaskExecutionState,
 )
+from sensorkit.core.program import ProgramInfo
 from sensorkit.core.task import (
     CollectTask,
     InitTask,
@@ -306,7 +307,9 @@ async def test_handler_reports_input_after_working_context_changes(kit, controll
 
     assert received[0].submitted_context == expected
     assert received[0].submitted_context.get(TaskInfo) is None
+    assert received[0].submitted_context.get(ProgramInfo) is None
     assert received[0].context.get(TaskInfo) is not None
+    assert received[0].context[ProgramInfo] == ProgramInfo(id=None)
     assert accepted.submitted_context == expected
     assert running.execution_state.execution.submitted_context == expected
     assert settled.execution_state.execution.submitted_context == expected
