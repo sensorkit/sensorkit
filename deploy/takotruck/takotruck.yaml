@@ -152,7 +152,8 @@ data_flow:
               comment: measured declination rate [deg/s]
         - op: array_to_fits
         - op: write_file
-          directory: f"/opt/sk/data/raw/{Program.id}/{controller_name}"
+          directory: "/opt/sk/data/raw/{Program.id or 'manual'}/{Task.controller_id}"
+          suffix: ".fits"
   - entity: SENPAI
     consumer:
       nodes:

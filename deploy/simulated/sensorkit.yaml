@@ -70,6 +70,7 @@ data_flow:
         - op: array_to_fits
         - op: write_file
           directory: /opt/sk/data/SimulatedSensor
+          suffix: ".fits"
 
 sensors:
   - id: SimulatedSensor

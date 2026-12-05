@@ -137,7 +137,8 @@ A failed analysis, analysis timeout, or failed move triggers an attempt to resto
 Any received analysis is retained in the task context.
 A failed restoration is included in the task's failure message.
 Cancellation, expiry, controller disable, and service shutdown cancel active work without a return move.
-For file output, configure a `FileNameTemplate` for the `autofocus` task type and make `Collect`-dependent header cards optional.
+For FITS file output, set `suffix: ".fits"` on the `write_file` op and make `Collect`-dependent header cards optional.
+The writer can generate UUID filenames for manual sweeps. Supply a `FileNameTemplate` when you want to choose the filename.
 
 ## Manual operation
 
@@ -162,7 +163,7 @@ sensorkit controller shutdown -e MySensor
 ```
 
 `-f` on `init`/`shutdown` interrupts a running task first.
-`-x` on `autofocus` adds task context as a JSON object, for values the agent would otherwise supply, such as those a file output path needs.
+`-x` on `autofocus` adds task context as a JSON object, for example to supply a custom filename template.
 
 !!! warning "Stand the agent down first"
 
