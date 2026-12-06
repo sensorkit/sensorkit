@@ -38,7 +38,6 @@ from sensorkit.core.task import (
     StandbyTask,
     TaskContextMap,
     TaskExecution,
-    TaskInfo,
 )
 
 OPERATE = InternalControllerState.OPERATE
@@ -120,10 +119,8 @@ async def reporting_inits(controller):
     async def init(execution: TaskExecution[InitTask]):
         count[0] += 1
 
-        # The controller holds the input in memory, so it can report it.
-        context = execution.context.copy()
-        context.pop(TaskInfo)
-        await controller.report_state(OPERATE, context)
+        # Model a controller that applied all requested settings.
+        await controller.report_state(OPERATE, execution.submitted_context)
 
     controller.add_task_handler(InitTask, execution_callback=init)
 
