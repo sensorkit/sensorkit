@@ -69,12 +69,6 @@ iers.conf.auto_download = False
 iers.conf.auto_max_age = None
 
 
-# Max time to wait for a commanded slew to *begin* (is_slewing -> True) before
-# waiting for it to settle. Also the worst-case stall on a positional no-op
-# (re-follow to an unchanged position, park-when-already-parked).
-_MOUNT_ONSET_TIMEOUT = 2.0
-
-
 @sk.declare_keyword
 class MountAxisEnabled(BaseModel):
     axis: list[AxisEnabled]
@@ -207,6 +201,12 @@ class PWI4Mount(PWI4Device):
 
     config: PWI4MountConfig
     device_name = "Mount"
+
+    slew_onset_timeout = 2.0
+    """Seconds to wait for a commanded slew to begin before waiting for it to settle.
+
+    Also the worst-case stall on a positional no-op, such as parking when already parked.
+    """
 
     def __init__(self, config: PWI4MountConfig, client: PWI4Client):
         super().__init__(config=config, client=client)
@@ -692,7 +692,7 @@ class PWI4Mount(PWI4Device):
         briefly for the mount to *start* slewing. Without this, a command whose
         target flags already equal the current flags (e.g. re-following while
         already tracking) would match the stale pre-command state and return
-        before motion begins. If no slew is observed within _MOUNT_ONSET_TIMEOUT,
+        before motion begins. If no slew is observed within the onset timeout,
         the command was a positional no-op, and we fall through to the settle check.
 
         Non-slewing commands (stop, enable/disable tracking) must pass
@@ -704,7 +704,7 @@ class PWI4Mount(PWI4Device):
 
         if await_onset:
             try:
-                async with asyncio.timeout(_MOUNT_ONSET_TIMEOUT):
+                async with asyncio.timeout(self.slew_onset_timeout):
                     while True:
                         st = await self.client.status()
                         if self.client.get_bool(st, "mount.is_slewing"):
