@@ -72,7 +72,12 @@ When SensorKit sends a home request, it waits until both axes are stationary bef
 SensorKit considers the axes stationary after two consecutive one-second intervals in which each axis moves less than 0.001 degrees.
 `flags` is the default. If both PWI4 axis initialization flags are already set, it skips homing and returns immediately.
 Otherwise, it sends the home request, waits for both flags, and then waits for both axes to be stationary.
+For mounts with unreliable initialization flags, `motion` sends a stop request and waits until both axes are stationary before sending the home request.
+It then waits for either axis to move and for both to be stationary again.
+In `motion` mode, the stop request and the first stationary check share a ten-second deadline.
 In `flags` mode, the mount's `timeout` covers the home request and both checks.
+In `motion` mode, the mount's `timeout` starts when the home request returns and covers the motion check and the final stationary check.
+At least one axis must start moving within the first ten seconds of that wait.
 If homing fails after both axes are enabled, SensorKit attempts a stop request before returning the error.
 `disabled` skips homing and returns immediately. Use it for mounts such as the bundled simulator that do not need homing.
 

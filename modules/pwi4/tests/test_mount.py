@@ -23,12 +23,12 @@ def axes(axis0: float, axis1: float) -> dict[str, str]:
 
 
 class HomingPWI4Client(FakePWI4Client):
-    """Apply one scripted status update per read after a home request.
+    """Apply one scripted status update per read after a stop or home request.
 
     Each status field keeps its last value after the script runs out.
     """
 
-    def __init__(self, *homing: dict[str, str]):
+    def __init__(self, *homing: dict[str, str], stopping: tuple[dict[str, str], ...] = ()):
         super().__init__(
             status_overrides={
                 "mount.is_tracking": "false",
@@ -37,18 +37,26 @@ class HomingPWI4Client(FakePWI4Client):
             }
         )
         self.homing = list(homing)
+        self.stopping = list(stopping)
 
     async def status(self):
-        if self.find_requests("/mount/find_home") and self.homing:
-            self.set_status(**self.homing.pop(0))
+        script = []
+        if self.find_requests("/mount/find_home"):
+            script = self.homing
+        elif self.find_requests("/mount/stop"):
+            script = self.stopping
+
+        if script:
+            self.set_status(**script.pop(0))
 
         return await super().status()
 
 
 @pytest.fixture
 def homing_mount(mount):
-    """A mount with a short interval between homing samples."""
+    """A mount that samples and limits homing motion at test speed."""
     mount.homing_sample_interval = 0.01
+    mount.homing_motion_timeout = 0.25
     return mount
 
 
@@ -112,6 +120,101 @@ class TestMountHome:
 
         assert len(client.find_requests("/mount/find_home")) == 1
         assert client.last_request()[0] == "/mount/stop"
+
+    @pytest.mark.asyncio
+    async def test_motion_homing_checks_stationary_axes_before_and_after(self, homing_mount):
+        client = HomingPWI4Client(
+            axes(180.5, 60.0),
+            axes(180.5, 60.0),
+            axes(181.0, 60.0),
+            axes(181.0, 62.0),
+            axes(181.0, 62.0),
+            axes(181.0, 64.0),
+            axes(181.0005, 64.0005),
+            stopping=(
+                axes(180.2, 60.0),
+                axes(180.4, 60.0),
+                axes(180.4, 60.0),
+                axes(180.5, 60.0),
+            ),
+        )
+        homing_mount.client = client
+        homing_mount.config.homing = "motion"
+
+        await homing_mount.mount_home(Home())
+
+        assert len(client.find_requests("/mount/stop")) == 1
+        assert len(client.find_requests("/mount/find_home")) == 1
+        assert not client.stopping
+        assert not client.homing
+
+    @pytest.mark.asyncio
+    async def test_motion_homing_ignores_axis_initialization_flags(self, homing_mount):
+        client = HomingPWI4Client(axes(181.0, 60.0))
+        client.set_status(
+            **{
+                "mount.axis0.is_position_initialized": "true",
+                "mount.axis1.is_position_initialized": "true",
+            }
+        )
+        homing_mount.client = client
+        homing_mount.config.homing = "motion"
+
+        await homing_mount.mount_home(Home())
+
+        assert len(client.find_requests("/mount/find_home")) == 1
+        assert not client.homing
+
+    @pytest.mark.asyncio
+    async def test_motion_homing_times_out_waiting_for_stop(self, homing_mount):
+        client = HomingPWI4Client(
+            axes(181.0, 60.0),
+            stopping=(
+                {"mount.is_tracking": "true"},
+                {"mount.is_tracking": "false"},
+            ),
+        )
+        homing_mount.client = client
+        homing_mount.config.homing = "motion"
+        homing_mount.homing_motion_timeout = 0.05
+
+        with pytest.raises(TimeoutError):
+            await homing_mount.mount_home(Home())
+
+        assert not client.find_requests("/mount/find_home")
+
+    @pytest.mark.asyncio
+    async def test_motion_homing_stops_mount_without_axis_motion(self, homing_mount):
+        client = HomingPWI4Client()
+        homing_mount.client = client
+        homing_mount.config.homing = "motion"
+
+        with pytest.raises(TimeoutError):
+            await homing_mount.mount_home(Home())
+
+        assert len(client.find_requests("/mount/find_home")) == 1
+        assert client.last_request()[0] == "/mount/stop"
+
+    @pytest.mark.asyncio
+    async def test_motion_homing_stops_mount_when_axes_keep_moving(self, homing_mount):
+        client = HomingPWI4Client(*(axes(181.0 + i, 60.0) for i in range(100)))
+        homing_mount.client = client
+        homing_mount.config.homing = "motion"
+        homing_mount.config.timeout = 0.1
+
+        with pytest.raises(TimeoutError):
+            await homing_mount.mount_home(Home())
+
+        assert len(client.find_requests("/mount/find_home")) == 1
+        assert client.last_request()[0] == "/mount/stop"
+
+    @pytest.mark.asyncio
+    async def test_motion_homing_rejects_nonfinite_axis_position(self, homing_mount):
+        homing_mount.client = HomingPWI4Client({"mount.axis1.position_degs": "nan"})
+        homing_mount.config.homing = "motion"
+
+        with pytest.raises(ValueError, match="requires finite positions for both mount axes"):
+            await homing_mount.mount_home(Home())
 
     @pytest.mark.asyncio
     async def test_init_enables_both_axes_with_homing_disabled(self, client, mount):

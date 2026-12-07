@@ -212,6 +212,13 @@ class PWI4Mount(PWI4Device):
     homing_sample_interval = 1.0
     """Seconds between status samples while homing."""
 
+    homing_motion_timeout = 10.0
+    """Seconds to confirm stationary axes or detect the first axis movement.
+
+    The first deadline starts with the stop request. The second starts when the home
+    request returns.
+    """
+
     homing_stationary_threshold_degs = 0.001
     """Displacement between samples below which an axis counts as stationary."""
 
@@ -414,12 +421,16 @@ class PWI4Mount(PWI4Device):
 
         logger.debug("homing mount")
         try:
-            async with asyncio.timeout(self.config.timeout):
-                await self.client.request("/mount/find_home")
-                await self.client.poll(
-                    self._axes_initialized, interval=self.homing_sample_interval
-                )
-                await self._wait_for_axes_to_be_stationary()
+            match self.config.homing:
+                case "flags":
+                    async with asyncio.timeout(self.config.timeout):
+                        await self.client.request("/mount/find_home")
+                        await self.client.poll(
+                            self._axes_initialized, interval=self.homing_sample_interval
+                        )
+                        await self._wait_for_axes_to_be_stationary()
+                case "motion":
+                    await self._home_by_motion()
         except BaseException:
             with contextlib.suppress(Exception):
                 await self.client.request("/mount/stop")
@@ -431,6 +442,17 @@ class PWI4Mount(PWI4Device):
         return self.client.get_bool(
             status, "mount.axis0.is_position_initialized"
         ) and self.client.get_bool(status, "mount.axis1.is_position_initialized")
+
+    async def _home_by_motion(self):
+        async with asyncio.timeout(self.homing_motion_timeout):
+            await self.mount_stop(Stop())
+            origin = await self._wait_for_axes_to_be_stationary()
+
+        await self.client.request("/mount/find_home")
+        async with asyncio.timeout(self.config.timeout):
+            async with asyncio.timeout(self.homing_motion_timeout):
+                await self._wait_for_axes_to_move(origin)
+            await self._wait_for_axes_to_be_stationary()
 
     def _axes_moved(self, before: tuple[float, float], after: tuple[float, float]) -> bool:
         return any(
@@ -446,6 +468,12 @@ class PWI4Mount(PWI4Device):
             raise ValueError("PWI4 homing requires finite positions for both mount axes")
 
         return axis0, axis1
+
+    async def _wait_for_axes_to_move(self, origin: tuple[float, float]):
+        while True:
+            await asyncio.sleep(self.homing_sample_interval)
+            if self._axes_moved(origin, await self._read_axis_positions()):
+                return
 
     async def _wait_for_axes_to_be_stationary(self) -> tuple[float, float]:
         previous = await self._read_axis_positions()
@@ -952,7 +980,7 @@ class PWI4MountConfig(PWI4DeviceConfig[PWI4Mount]):
     """PWI4 Mount configuration."""
 
     device_type: Literal["mount"] = "mount"
-    homing: Literal["flags", "disabled"] = "flags"
+    homing: Literal["flags", "motion", "disabled"] = "flags"
     wrap_autocenter: bool = False
     wrap_interval: float = 60.0
     wrap_deadband_deg: float = 10.0
