@@ -53,6 +53,7 @@ value:
           device_type: cover
         mount1:
           device_type: mount
+          homing: flags
           wrap_autocenter: false       # keep the azimuth cable wrap centered on long tracks
           wrap_interval: 60.0          # seconds between wrap-center checks
           wrap_deadband_deg: 10.0      # only recenter when beyond this from center
@@ -65,6 +66,15 @@ value:
         focuser1:
           device_type: focuser
 ```
+
+The `homing` setting applies to `Home` and the homing step of `Init`.
+When SensorKit sends a home request, it waits until both axes are stationary before completing `Home`.
+SensorKit considers the axes stationary after two consecutive one-second intervals in which each axis moves less than 0.001 degrees.
+`flags` is the default. If both PWI4 axis initialization flags are already set, it skips homing and returns immediately.
+Otherwise, it sends the home request, waits for both flags, and then waits for both axes to be stationary.
+In `flags` mode, the mount's `timeout` covers the home request and both checks.
+If homing fails after both axes are enabled, SensorKit attempts a stop request before returning the error.
+`disabled` skips homing and returns immediately. Use it for mounts such as the bundled simulator that do not need homing.
 
 ## Usage
 ```sh

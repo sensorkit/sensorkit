@@ -158,6 +158,7 @@ pwi4:
       devices:
         SimulatedMount:
           device_type: mount
+          homing: disabled
           status_frequency: 1.0
 
 webapi:

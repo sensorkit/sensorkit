@@ -9,10 +9,47 @@ from sensorkit.std import (
     Disconnect,
     EnableAxis,
     Home,
+    Init,
     MountAxis,
     MoveToPark,
     Stop,
 )
+
+from .fakes import FakePWI4Client
+
+
+def axes(axis0: float, axis1: float) -> dict[str, str]:
+    return {"mount.axis0.position_degs": str(axis0), "mount.axis1.position_degs": str(axis1)}
+
+
+class HomingPWI4Client(FakePWI4Client):
+    """Apply one scripted status update per read after a home request.
+
+    Each status field keeps its last value after the script runs out.
+    """
+
+    def __init__(self, *homing: dict[str, str]):
+        super().__init__(
+            status_overrides={
+                "mount.is_tracking": "false",
+                "mount.axis0.is_position_initialized": "false",
+                "mount.axis1.is_position_initialized": "false",
+            }
+        )
+        self.homing = list(homing)
+
+    async def status(self):
+        if self.find_requests("/mount/find_home") and self.homing:
+            self.set_status(**self.homing.pop(0))
+
+        return await super().status()
+
+
+@pytest.fixture
+def homing_mount(mount):
+    """A mount with a short interval between homing samples."""
+    mount.homing_sample_interval = 0.01
+    return mount
 
 
 class TestMountConnect:
@@ -50,17 +87,51 @@ class TestMountHome:
         assert len(reqs) == 0
 
     @pytest.mark.asyncio
-    async def test_home_issues_find_home(self, client, mount):
+    async def test_home_waits_for_both_axis_flags_and_stationary_axes(self, homing_mount):
+        client = HomingPWI4Client(
+            {"mount.axis0.is_position_initialized": "true"},
+            {"mount.axis1.is_position_initialized": "true"} | axes(181.0, 60.0),
+            axes(182.0, 60.0),
+            axes(183.0, 60.0),
+        )
+        homing_mount.client = client
+
+        await homing_mount.mount_home(Home())
+
+        assert len(client.find_requests("/mount/find_home")) == 1
+        assert not client.homing
+
+    @pytest.mark.asyncio
+    async def test_home_stops_mount_without_both_axis_flags(self, homing_mount):
+        client = HomingPWI4Client({"mount.axis0.is_position_initialized": "true"})
+        homing_mount.client = client
+        homing_mount.config.timeout = 0.2
+
+        with pytest.raises(TimeoutError):
+            await homing_mount.mount_home(Home())
+
+        assert len(client.find_requests("/mount/find_home")) == 1
+        assert client.last_request()[0] == "/mount/stop"
+
+    @pytest.mark.asyncio
+    async def test_init_enables_both_axes_with_homing_disabled(self, client, mount):
         client.set_status(
             **{
                 "mount.axis0.is_position_initialized": "false",
                 "mount.axis1.is_position_initialized": "false",
             }
         )
-        await mount.mount_home(Home())
+        mount.device_connected = False
+        mount.config.homing = "disabled"
 
-        reqs = client.find_requests("/mount/find_home")
-        assert len(reqs) == 1
+        await mount.mount_init(Init())
+
+        assert len(client.find_requests("/mount/connect")) == 1
+        assert sorted(params["axis"] for _, params in client.find_requests("/mount/enable")) == [
+            0,
+            1,
+        ]
+        assert not client.find_requests("/mount/find_home")
 
 
 class TestMountStop:

@@ -107,9 +107,6 @@ class FakePWI4Client(PWI4Client):
 
         return dict(self._status_data)
 
-    async def poll(self, condition, interval=0.01, start_delay=0.0):
-        return dict(self._status_data)
-
     async def close(self):
         pass
 

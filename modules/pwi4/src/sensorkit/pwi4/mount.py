@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import math
 from typing import Literal, override
 
 from astropy import units as u
@@ -208,6 +209,15 @@ class PWI4Mount(PWI4Device):
     Also the worst-case stall on a positional no-op, such as parking when already parked.
     """
 
+    homing_sample_interval = 1.0
+    """Seconds between status samples while homing."""
+
+    homing_stationary_threshold_degs = 0.001
+    """Displacement between samples below which an axis counts as stationary."""
+
+    homing_stationary_intervals = 2
+    """Number of consecutive intervals in which both axes must be stationary."""
+
     def __init__(self, config: PWI4MountConfig, client: PWI4Client):
         super().__init__(config=config, client=client)
         self._geodetic: Geodetic | None = None
@@ -391,12 +401,11 @@ class PWI4Mount(PWI4Device):
     async def mount_home(self, cmd: Home):
         await self.require_connected()
 
-        # Check if mount has already homed
-        st = await self.client.status()
-        if self.client.get_bool(
-            st, "mount.axis0.is_position_initialized"
-        ) and self.client.get_bool(st, "mount.axis1.is_position_initialized"):
-            return
+        match self.config.homing:
+            case "disabled":
+                return
+            case "flags" if self._axes_initialized(await self.client.status()):
+                return
 
         await asyncio.gather(
             self.mount_enable_axis(EnableAxis(axis=MountAxis.AZIMUTH)),
@@ -404,17 +413,52 @@ class PWI4Mount(PWI4Device):
         )
 
         logger.debug("homing mount")
-        await self.client.request("/mount/find_home")
-
-        # async with asyncio.timeout(self.config.timeout):
-        #     await self.client.poll(
-        #         lambda s: (
-        #             self.client.get_bool(s, "mount.axis0.is_position_initialized")
-        #             and self.client.get_bool(s, "mount.axis1.is_position_initialized")
-        #         ),
-        #     )
+        try:
+            async with asyncio.timeout(self.config.timeout):
+                await self.client.request("/mount/find_home")
+                await self.client.poll(
+                    self._axes_initialized, interval=self.homing_sample_interval
+                )
+                await self._wait_for_axes_to_be_stationary()
+        except BaseException:
+            with contextlib.suppress(Exception):
+                await self.client.request("/mount/stop")
+            raise
 
         logger.debug("homed mount")
+
+    def _axes_initialized(self, status: dict[str, str]) -> bool:
+        return self.client.get_bool(
+            status, "mount.axis0.is_position_initialized"
+        ) and self.client.get_bool(status, "mount.axis1.is_position_initialized")
+
+    def _axes_moved(self, before: tuple[float, float], after: tuple[float, float]) -> bool:
+        return any(
+            abs(b - a) >= self.homing_stationary_threshold_degs
+            for a, b in zip(before, after, strict=True)
+        )
+
+    async def _read_axis_positions(self) -> tuple[float, float]:
+        status = await self.client.status()
+        axis0 = self.client.get_float(status, "mount.axis0.position_degs", default=math.nan)
+        axis1 = self.client.get_float(status, "mount.axis1.position_degs", default=math.nan)
+        if not (math.isfinite(axis0) and math.isfinite(axis1)):
+            raise ValueError("PWI4 homing requires finite positions for both mount axes")
+
+        return axis0, axis1
+
+    async def _wait_for_axes_to_be_stationary(self) -> tuple[float, float]:
+        previous = await self._read_axis_positions()
+        stationary_intervals = 0
+        while stationary_intervals < self.homing_stationary_intervals:
+            await asyncio.sleep(self.homing_sample_interval)
+            positions = await self._read_axis_positions()
+            stationary_intervals = (
+                0 if self._axes_moved(previous, positions) else stationary_intervals + 1
+            )
+            previous = positions
+
+        return previous
 
     @sk.command_handler
     async def mount_park(self, cmd: MoveToPark):
@@ -908,6 +952,7 @@ class PWI4MountConfig(PWI4DeviceConfig[PWI4Mount]):
     """PWI4 Mount configuration."""
 
     device_type: Literal["mount"] = "mount"
+    homing: Literal["flags", "disabled"] = "flags"
     wrap_autocenter: bool = False
     wrap_interval: float = 60.0
     wrap_deadband_deg: float = 10.0
