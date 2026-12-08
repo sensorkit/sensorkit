@@ -135,10 +135,13 @@ class BurrProgram:
 
     @sk.on_disable
     async def disable(self):
+        await self._cleanup_offer_task()
         self.run = None
         self.sources = None
         self.scheduler = None
-        await self._cleanup_offer_task()
+        program = sk.program()
+        program.clear_offers()
+        await program.publish_offers()
 
     @sk.task_factory
     async def next_task(self):
@@ -337,6 +340,7 @@ class BurrProgram:
                 )
             )
 
+    @sk.on_detach
     async def _cleanup_offer_task(self):
         if self._offer_task:
             self._offer_task.cancel()

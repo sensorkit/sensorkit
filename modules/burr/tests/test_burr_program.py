@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Instrument validation and task execution by the Burr program."""
+"""Burr offer publication, instrument validation, and task execution."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from sensorkit.backend.request import CallRejected
 from sensorkit.burr.program import BurrConfig, BurrProgram
 from sensorkit.core.controller import InternalControllerState
 from sensorkit.core.impl.controller import ControllerImpl
-from sensorkit.core.program import ProgramTaskingMonitor
+from sensorkit.core.program import ProgramOffering, ProgramTaskingMonitor
 from sensorkit.core.task import TaskExecution, TaskInfo
 from sensorkit.data.context import Context
 from sensorkit.data.filesys import FileNameTemplate
@@ -163,6 +163,38 @@ def capture_file_names(
             names.append(context.resolve(context[FileNameTemplate].template, as_type=str))
 
     return names
+
+
+@pytest.mark.asyncio
+async def test_detach_stops_offer_loop(kit, service, context, burr):
+    await start_controller(context, "ctrl")
+    program = await burr()
+    offers = await kit.program("burr").monitor(ProgramOffering)
+
+    async with contextlib.aclosing(offers), asyncio.timeout(45.0):
+        await anext(offers)
+        offer_task = program._offer_task
+        assert offer_task is not None
+
+        await service.stop()
+
+    assert offer_task.done()
+
+
+@pytest.mark.asyncio
+async def test_disable_withdraws_offers(kit, context, burr):
+    await start_controller(context, "ctrl")
+    await burr()
+    client = kit.program("burr")
+    offers = await client.monitor(ProgramOffering)
+
+    async with contextlib.aclosing(offers), asyncio.timeout(45.0):
+        _, offering = await anext(offers)
+        assert offering.offer_windows
+
+        await client.disable()
+        while (await anext(offers))[1].offer_windows:
+            pass
 
 
 @pytest.mark.asyncio
