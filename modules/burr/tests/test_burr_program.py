@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from datetime import UTC, datetime
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 import pytest_asyncio
@@ -59,6 +61,8 @@ async def start_controller(
     withdraw: bool = False,
     fail: bool = False,
     filenames: list[str] | None = None,
+    position: SitePosition | None = None,
+    release_first_collect: asyncio.Event | None = None,
 ) -> list[TaskExecution[StandardCollectTask]]:
     """Start a device-free controller that records tasks and can simulate failures."""
     impl = ControllerImpl.for_service_context(context, name)
@@ -70,6 +74,9 @@ async def start_controller(
 
     async def collect(execution: TaskExecution[StandardCollectTask]):
         received.append(execution)
+
+        if release_first_collect is not None and len(received) == 1:
+            await release_first_collect.wait()
 
         if filenames is not None:
             filenames.extend(capture_file_names(execution, impl, instruments[0]))
@@ -86,7 +93,10 @@ async def start_controller(
     impl.on_attach(register)
     await context.register_impl(impl)
     await impl.kv_put_model(
-        SitePosition(latitude_degrees=0.0, longitude_degrees=midnight_longitude(), altitude_km=0.0)
+        position
+        or SitePosition(
+            latitude_degrees=0.0, longitude_degrees=midnight_longitude(), altitude_km=0.0
+        )
     )
     await impl.report_state(InternalControllerState.OPERATE, sk.KeywordDict())
     await context.sensorkit().controller(name).enable()
@@ -117,14 +127,20 @@ async def context(service):
 async def burr(kit, service, tmp_path):
     """Start Burr with camera settings and a controller assignment."""
 
-    async def start(collect: dict | None = None, *, assigned: str = "ctrl"):
-        program = BurrProgram()
+    async def start(
+        collect: dict | None = None,
+        *,
+        assigned: str = "ctrl",
+        now: Callable[[], datetime] | None = None,
+        schedule: dict | None = None,
+    ):
+        program = BurrProgram(now=now, offer_cadence=0.1) if now is not None else BurrProgram()
         config = BurrConfig.model_validate(
             {
                 "controller": "ctrl",
                 "plotting": {"debug": False, "review": False},
                 "runtime": {"output_dir": str(tmp_path)},
-                "schedule": SCHEDULE,
+                "schedule": SCHEDULE if schedule is None else schedule,
                 "collect": {"instrument": INSTRUMENT} if collect is None else collect,
             }
         )
@@ -195,6 +211,84 @@ async def test_disable_withdraws_offers(kit, context, burr):
         await client.disable()
         while (await anext(offers))[1].offer_windows:
             pass
+
+
+@pytest.mark.asyncio
+async def test_twilight_offers_roll_over_at_local_noon(kit, context, burr):
+    site = SitePosition(latitude_degrees=40.71, longitude_degrees=-74.0, altitude_km=0.0)
+    await start_controller(context, "ctrl", position=site)
+
+    # The clocks fall back during this morning. Burr's schedule ends at 11 AM local time.
+    midnight = datetime(2026, 11, 1, tzinfo=ZoneInfo("America/New_York"))
+    now = midnight - timedelta(minutes=1)
+    schedule = {
+        **SCHEDULE,
+        "twilight_flats": {"collect": True, "windows": ["nautical_twilight"]},
+        "coverage": {"collect": False},
+    }
+    program = await burr({}, now=lambda: now, schedule=schedule)
+    client = kit.program("burr")
+    offers = await client.monitor(ProgramOffering)
+
+    async with contextlib.aclosing(offers), asyncio.timeout(45.0):
+        _, first_offering = await anext(offers)
+        first_run = program.run
+        first_windows = first_offering.offer_windows
+        assert len(first_windows) == 2
+        assert first_windows[0].begin.astimezone(midnight.tzinfo).date() == now.date()
+
+        for instant in (midnight, midnight.replace(hour=11, minute=59)):
+            now = instant
+            _, offering = await anext(offers)
+            assert offering.offer_windows == first_windows
+            assert program.run is first_run
+
+        now = midnight.replace(hour=12)
+        async for _, offering in offers:
+            next_windows = offering.offer_windows
+            if next_windows != first_windows:
+                break
+
+        assert program.run.run_id != first_run.run_id
+        assert len(next_windows) == 2
+        assert next_windows[0].begin.astimezone(midnight.tzinfo).date() == now.date()
+        assert all(window.begin >= now for window in next_windows)
+
+        await client.disable()
+        while (await anext(offers))[1].offer_windows:
+            pass
+
+
+@pytest.mark.asyncio
+async def test_rollover_fails_expired_request(kit, context, burr, until):
+    site = SitePosition(latitude_degrees=19.82, longitude_degrees=-155.47, altitude_km=0.0)
+    release_first_collect = asyncio.Event()
+    received = await start_controller(
+        context, "ctrl", INSTRUMENT, position=site, release_first_collect=release_first_collect
+    )
+    tomorrow = datetime.now(ZoneInfo("Pacific/Honolulu")) + timedelta(days=1)
+    now = tomorrow.replace(hour=0, minute=0, second=0, microsecond=0)
+    program = await burr(now=lambda: now)
+    client = kit.program("burr")
+
+    async with asyncio.timeout(60.0):
+        (await start_tasking(client)).close()
+        first_run = program.run
+        (first_slot,) = program.scheduler.slots
+
+        try:
+            await until(lambda: received, timeout=30.0)
+            now = first_run.lighting_schedule.schedule_end_utc + timedelta(minutes=1)
+            await until(lambda: program.run is not first_run, timeout=30.0)
+        finally:
+            release_first_collect.set()
+
+        await until(lambda: first_slot.failure_count == 1)
+        await client.stop_tasking()
+        await client.disable()
+
+    assert len(received) == 1
+    assert first_slot.success_count == 0
 
 
 @pytest.mark.asyncio

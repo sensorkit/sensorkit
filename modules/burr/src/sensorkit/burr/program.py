@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
+from __future__ import annotations
+
 import asyncio
 import collections
 import contextlib
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -35,6 +38,7 @@ import sensorkit.api as sk
 from sensorkit.astro.common import SitePosition
 from sensorkit.burr.models import CollectConfig
 from sensorkit.burr.tasks import build_sk_tasks
+from sensorkit.common.aio import defer_cancellation
 
 
 class BurrConfig(BaseModel):
@@ -86,6 +90,10 @@ class BurrProgram:
     scheduler: Scheduler | None = None
     _offer_task: asyncio.Task | None = None
 
+    def __init__(self, *, now: Callable[[], datetime] | None = None, offer_cadence: float = 1800):
+        self._now = now or (lambda: datetime.now(UTC))
+        self._offer_cadence = offer_cadence
+
     @sk.on_attach
     async def startup(self):
         self._queue: collections.deque[PendingTask] = collections.deque()
@@ -102,36 +110,14 @@ class BurrProgram:
     @sk.on_enable
     async def enable(self):
         program = sk.program()
+        await self._cleanup_offer_task()
 
         # Set the assigned controller name in burr's internal config.
         # FIXME: SK API needs a public way to get at the assigned controller.
         self.app_config.site.name = program._state.enable_state.controller
 
-        def init_burr_sync():
-            config = self.app_config
-            self.run = get_or_create_run(site=config.site, verbose=False, new_config=config)
-            self.sources = dict(self._build_task_sources())
-            self.scheduler = build_scheduler(config, self.run, self.sources)
-
-        # Initialize burr.
-        await asyncio.to_thread(init_burr_sync)
-
-        # Publish offers.
-        async def offer_loop(cadence: float):
-            while True:
-                for start, end in self._offer_intervals():
-                    program.add_offer(start, end)
-
-                logger.debug("burr publishing offers")
-                await program.publish_offers()
-                await asyncio.sleep(cadence)
-
-        await self._cleanup_offer_task()
-        self._offer_task = asyncio.create_task(offer_loop(cadence=1800))
-        self.scheduler.log_status(
-            self._current_condition(),
-            offer_intervals=[(int.begin, int.end) for int in program.get_offers()],
-        )
+        await self._start_night(self._now())
+        self._offer_task = asyncio.create_task(self._offer_loop(program))
 
     @sk.on_disable
     async def disable(self):
@@ -148,22 +134,24 @@ class BurrProgram:
         await self.validate_instrument_selection()
 
         if not self._queue:
-            await asyncio.to_thread(self._enqueue_next_request)
-
+            await self._queue_next_request()
             if not self._queue:
                 return
 
         pending = self._queue.popleft()
-        logger.debug(
-            f"yielding SK task for {pending.slot.name} "
-            f"(request {pending.request.task_id}, "
-            f"{'final' if pending.is_last_of_request else 'intermediate'} of fan-out)"
-        )
-
         error: Exception | None = None
         start_time = time.monotonic()
 
         try:
+            deadline = pending.task.expiry_time
+            if deadline is not None and self._now() >= deadline:
+                raise TimeoutError("Burr collect expired before dispatch")
+
+            logger.debug(
+                f"yielding SK task for {pending.slot.name} "
+                f"(request {pending.request.task_id}, "
+                f"{'final' if pending.is_last_of_request else 'intermediate'} of fan-out)"
+            )
             await (yield pending.task)
         except Exception as e:
             error = e
@@ -183,7 +171,7 @@ class BurrProgram:
                     pending.slot.record_failure()
                     pending.slot.source.on_request_failed(pending.request, str(error) or "unknown")
                 else:
-                    pending.slot.record_success(duration, self._current_condition())
+                    pending.slot.record_success(duration, self._current_condition(pending.run))
                     pending.slot.source.on_request_completed(pending.request, duration)
 
             await asyncio.to_thread(finalize)
@@ -213,25 +201,71 @@ class BurrProgram:
             listed = ", ".join(f"'{name}'" for name in missing)
             raise ValueError(f"Controller '{assigned}' has no instrument {listed}")
 
-    def _build_task_sources(self):
+    async def _offer_loop(self, program: sk.ProgramImpl):
+        logged_run = None
+        while True:
+            try:
+                await self._roll_over_if_due()
+                windows = self._offer_intervals()
+                program.clear_offers()
+                for start, end in windows:
+                    program.add_offer(start, end)
+
+                logger.debug("burr publishing offers")
+                await program.publish_offers()
+
+                if self.run is not logged_run:
+                    logged_run = self.run
+                    self.scheduler.log_status(
+                        self._current_condition(self.run), offer_intervals=windows
+                    )
+            except Exception:
+                logger.exception("Could not refresh Burr's observing windows")
+                # A failed night build can mask a pending cancel.
+                if asyncio.current_task().cancelling():
+                    raise asyncio.CancelledError from None
+
+            await asyncio.sleep(self._offer_cadence)
+
+    async def _roll_over_if_due(self):
+        now = self._now()
+        midnight = self.run.lighting_schedule.local_midnight
+        site_tz = self.run.site.get_timezone()
+        # Burr's schedule ends twelve hours after midnight, which can differ from local noon.
+        noon = midnight.astimezone(site_tz).replace(hour=12)
+        if now >= noon:
+            await self._start_night(now, previous_midnight=midnight)
+
+    async def _start_night(self, now: datetime, *, previous_midnight: datetime | None = None):
+        run, sources, scheduler = await defer_cancellation(
+            asyncio.to_thread(self._build_night, now)
+        )
+        if run.lighting_schedule.local_midnight != previous_midnight:
+            self.run, self.sources, self.scheduler = run, sources, scheduler
+
+    def _build_night(self, now: datetime):
+        config = self.app_config
+        run = get_or_create_run(site=config.site, observation_date=now, new_config=config)
+        sources = dict(self._build_task_sources(run))
+        return run, sources, build_scheduler(config, run, sources)
+
+    def _build_task_sources(self, run: BurrRun):
         config = self.config.schedule
 
         if config.twilight_flats.collect:
-            yield "twilight_flats", FlatFieldManager(
-                self.run, sk_data_root=self.config.raw_data_root
-            )
+            yield "twilight_flats", FlatFieldManager(run, sk_data_root=self.config.raw_data_root)
 
         if config.lunar_background.collect:
-            yield "lunar_background", LunarBackgroundManager(self.run)
+            yield "lunar_background", LunarBackgroundManager(run)
 
         if config.photometric_standards.collect:
-            yield "photometric_standards", PhotometricStandardsManager(self.run)
+            yield "photometric_standards", PhotometricStandardsManager(run)
 
         if config.coverage.collect:
-            yield "coverage", SkyCoverageManager(self.run)
+            yield "coverage", SkyCoverageManager(run)
 
         if config.calsats.collect:
-            yield "calsats", CalibrationSatelliteManager(self.run)
+            yield "calsats", CalibrationSatelliteManager(run)
 
     def _required_conditions(self) -> set[LightingCondition]:
         """Union of suitable_conditions across all registered task sources."""
@@ -246,17 +280,25 @@ class BurrProgram:
         """Merged offer windows for the currently registered sources."""
         return self.run.lighting_schedule.merged_windows_for(self._required_conditions())
 
-    def _current_condition(self):
-        now = datetime.now(UTC)
+    def _current_condition(self, run: BurrRun) -> LightingCondition:
         try:
-            return self.run.lighting_schedule.get_lighting_condition(now)
+            return run.lighting_schedule.get_lighting_condition(self._now())
         except Exception as e:
             logger.warning(f"could not determine lighting condition: {e}")
             return LightingCondition.NIGHT
 
-    def _enqueue_next_request(self):
-        condition = self._current_condition()
-        candidates = self.scheduler.ranked_suitable(condition)
+    async def _queue_next_request(self):
+        run, scheduler = self.run, self.scheduler
+        if run is None or scheduler is None:
+            return
+
+        tasks = await asyncio.to_thread(self._build_next_tasks, run, scheduler)
+        if self.run is run:
+            self._queue.extend(tasks)
+
+    def _build_next_tasks(self, run: BurrRun, scheduler: Scheduler) -> list[PendingTask]:
+        condition = self._current_condition(run)
+        candidates = scheduler.ranked_suitable(condition)
         logger.info(f"SK requested next task (condition={condition.value})")
 
         if not candidates:
@@ -264,7 +306,7 @@ class BurrProgram:
                 f"no suitable task source for condition={condition.value} — "
                 "nothing to generate this cycle"
             )
-            return
+            return []
 
         logger.info(
             f"considering {len(candidates)} suitable slot(s) in priority order: "
@@ -301,7 +343,7 @@ class BurrProgram:
 
         if chosen_slot is None:
             logger.info("every suitable slot returned None this cycle — nothing to generate")
-            return
+            return []
 
         logger.info(
             f"selected {chosen_slot.name} → generating request {chosen_request.task_id} "
@@ -313,7 +355,7 @@ class BurrProgram:
         try:
             sk_tasks = list(
                 build_sk_tasks(
-                    self.run,
+                    run,
                     self.app_config,
                     chosen_request,
                     collect=self.config.collect,
@@ -322,23 +364,24 @@ class BurrProgram:
         except Exception as e:
             logger.exception(f"could not build SK tasks for {chosen_slot.name} request: {e}")
             chosen_slot.record_failure()
-            return
+            return []
 
         logger.info(
-            f"{chosen_slot.name} request {chosen_request.task_id}: enqueued "
+            f"{chosen_slot.name} request {chosen_request.task_id}: generated "
             f"{len(sk_tasks)} SK task(s) from {len(chosen_request.exposure_seconds)} "
             f"exposure(s) × {len(chosen_request.exposure_map)} mode(s)"
         )
 
-        for i, t in enumerate(sk_tasks):
-            self._queue.append(
-                PendingTask(
-                    task=t,
-                    slot=chosen_slot,
-                    request=chosen_request,
-                    is_last_of_request=(i == len(sk_tasks) - 1),
-                )
+        return [
+            PendingTask(
+                task=task,
+                run=run,
+                slot=chosen_slot,
+                request=chosen_request,
+                is_last_of_request=(i == len(sk_tasks) - 1),
             )
+            for i, task in enumerate(sk_tasks)
+        ]
 
     @sk.on_detach
     async def _cleanup_offer_task(self):
@@ -353,11 +396,10 @@ class BurrProgram:
 
 @dataclass
 class PendingTask:
-    """A single SK task waiting to be handed to the executor, plus its
-    request-level bookkeeping so `_next_task` knows when to record
-    completion."""
+    """A collect and the Burr request it contributes to."""
 
     task: sk.TaskSubmission
+    run: BurrRun
     slot: TaskSlot
     request: ObservationRequest
     is_last_of_request: bool
