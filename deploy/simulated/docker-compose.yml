@@ -91,7 +91,7 @@ services:
     environment:
       <<: *common-env
     volumes:
-      - ./tmp:/opt/data
+      - data:/opt/sk/data:ro
     restart: unless-stopped
     depends_on:
       reload-config:
@@ -117,7 +117,7 @@ services:
       NATS_URL: nats://localhost:4222
     network_mode: "host"  # So that "localhost" config also works for baremetal
     volumes:
-      - ./tmp:/opt/data
+      - data:/opt/sk/data
     restart: unless-stopped
     depends_on:
       reload-config:
@@ -159,3 +159,7 @@ services:
     depends_on:
       reload-config:
         condition: service_completed_successfully
+
+# Frames written by the camera service and served by the web API.
+volumes:
+  data:
