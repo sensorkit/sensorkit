@@ -62,6 +62,7 @@ class Bench:
     def __init__(self):
         self.position = 900.0
         self.received: dict[str, list[DeviceCommand]] = {"mount": [], "foc": [], "cam": []}
+        self.frames = {position: star_field(star_width(position)) for position in POSITIONS}
 
     async def serve(self, service_context, raw):
         self.raw = raw
@@ -104,7 +105,7 @@ class Bench:
 
     async def capture(self, command: CameraCapture):
         self.received["cam"].append(command)
-        pixels = star_field(star_width(self.position))
+        pixels = self.frames[self.position]
         context = Context(command.context)
         context.set(
             ExposureInfo(
@@ -141,7 +142,7 @@ async def bench(kit, service, service_context, tmp_path, recorder):
         DataGraph(
             nodes={
                 "source": WatchDirectory(
-                    directory=str(raw), match="*.fits", recursive=True, output=["read"]
+                    directory=str(raw / "manual" / "sensor"), match="*.fits", output=["read"]
                 ),
                 "read": ReadFile(output=["sink"]),
                 "sink": AppSink(),
