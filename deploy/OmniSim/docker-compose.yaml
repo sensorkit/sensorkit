@@ -41,8 +41,6 @@ services:
     build:
       context: ../..
       dockerfile: docker/Dockerfile
-      args:
-        EXTRAS: alpaca,sdasim,otto,senpai,slack
     image: sensorkit
     pull_policy: never
     command: config load -v /sensorkit.yaml

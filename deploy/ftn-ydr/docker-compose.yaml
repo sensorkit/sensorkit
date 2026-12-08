@@ -41,8 +41,6 @@ services:
     build:
       context: ../..
       dockerfile: docker/Dockerfile
-      args:
-        EXTRAS: pwi4,thesky,burr,otto,udl,senpai,slack,sky-transmission
     image: sensorkit
     pull_policy: never
     command: config load -v /sensorkit.yaml

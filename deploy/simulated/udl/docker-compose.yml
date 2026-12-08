@@ -12,8 +12,6 @@ services:
     build:
       context: ../../..
       dockerfile: docker/Dockerfile
-      args:
-        EXTRAS: udl
     entrypoint: ["python"]
     command: ["/mock_udl/service.py"]
     environment:

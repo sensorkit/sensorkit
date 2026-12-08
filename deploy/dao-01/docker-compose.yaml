@@ -46,8 +46,6 @@ services:
     build:
       context: ../..
       dockerfile: docker/Dockerfile
-      args:
-        EXTRAS: alpaca,node-platform,burr,otto,udl,senpai,slack,sky-transmission
     image: sensorkit
     pull_policy: never
     command: config load -v /sensorkit.yaml
