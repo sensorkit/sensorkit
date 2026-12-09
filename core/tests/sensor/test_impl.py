@@ -381,6 +381,26 @@ def naming(instrument: str, **kw) -> StandardCollectTask:
 
 
 @pytest.mark.asyncio
+async def test_attach_waits_for_a_configured_device(kit, rig, service_context):
+    document = """
+        sensor:
+          components:
+            - device: late-camera
+              instrument: true
+        """
+
+    async with asyncio.timeout(5), asyncio.TaskGroup() as group:
+        startup = group.create_task(registered(kit, service_context, document))
+        done, _ = await asyncio.wait({startup}, timeout=0.1)
+        assert not done
+
+        await rig.serve(service_context, "late-camera", ("CameraCapture",))
+
+    info = await kit.controller("sensor").kv_get_model(EntityInfo)
+    assert published(info) == {"late-camera": {"late-camera"}}
+
+
+@pytest.mark.asyncio
 async def test_each_instrument_placement_is_published_under_its_device_key(
     kit, rig, service_context
 ):

@@ -40,6 +40,8 @@ from sensorkit.sensor.workflow import ExecutableWorkflow
 from sensorkit.std.collect import StandardCollectTask
 from sensorkit.std.focus import AutoFocus, FocusSweepAnalysis
 
+_DEVICE_STARTUP_TIMEOUT_S = 20.0
+
 
 class SensorConfig(BaseModel):
     """A sensor's structure and the site policies it runs under."""
@@ -69,6 +71,15 @@ class SensorController:
         definition = compose_deadlines(
             SensorDefinition(sensor=config.model), config.policies.deadlines()
         )
+        self.devices = tuple(placement.device for placement in definition.check().placements())
+        for device in self.devices:
+            controller.use_device(device)
+
+        offline = await controller.wait_for_devices_online(timeout=_DEVICE_STARTUP_TIMEOUT_S)
+        if offline:
+            missing = ", ".join(sorted(offline))
+            logger.warning(f"Devices still offline at startup of {controller.entity}: {missing}")
+
         self.sensor = await Sensor.connect(definition, controller.sensorkit())
 
         # Tables compose after binding so generated entries are pruned to the
@@ -81,14 +92,8 @@ class SensorController:
 
         # Subscriptions start after attach. Only keywords named by a matched trait
         # are subscribed, so custom keywords are never subscribed implicitly.
-        placements = bound.topology.placements()
-        self.devices = tuple(placement.device for placement in placements)
-
-        for placement in placements:
-            controller.use_device(placement.device)
-            controller.get_device(placement.device).subscription.add_trait_keywords(
-                bound.details[placement.device]
-            )
+        for device in self.devices:
+            controller.get_device(device).subscription.add_trait_keywords(bound.details[device])
 
         self.instruments = {target.device: target for target in bound.topology.instruments()}
 
