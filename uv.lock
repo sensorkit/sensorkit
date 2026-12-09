@@ -272,7 +272,7 @@ wheels = [
 
 [[package]]
 name = "astro-burr"
-version = "0.3.4"
+version = "0.3.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alpyca" },
@@ -292,9 +292,9 @@ dependencies = [
     { name = "tzdata" },
     { name = "watchdog" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/43/e4/1f7a9df2e6d3ff453227ed4d681f59fe0a6c90d15f4341f21deed95d6ee2/astro_burr-0.3.4.tar.gz", hash = "sha256:854e43e65196e37723baf407fc84c521f8264e89e86b582e414fb4d52cfa0b8e", size = 178938, upload-time = "2026-11-05T03:11:24.915Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/10/53/895d550e1f48fb1aab58ecc3006ce0d235f1886b0900960e1300c9901703/astro_burr-0.3.5.tar.gz", hash = "sha256:aa453f6b64f4f788e3e5b65fb548f3fb9dfbc1e6a5ef02db3fb4ca87af63661d", size = 179042, upload-time = "2026-12-09T05:33:20.939Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/35/c8/73a5af9530a1cda5961330a8f73acd4bc4742dd4b61e217b3cdd8107e24a/astro_burr-0.3.4-py3-none-any.whl", hash = "sha256:33ad99ffb6c6ab22d37e4eaf839b21cc46e2f95d062eca5989e6fc40d345bb56", size = 208462, upload-time = "2026-11-05T03:11:23.047Z" },
+    { url = "https://files.pythonhosted.org/packages/f9/66/ee571efdc40dd686fa2cf7e78fc1de6a5f5b82ae16da0a13fd8046186c8f/astro_burr-0.3.5-py3-none-any.whl", hash = "sha256:4391fe6af8f5e5963af9121b10e79a633c6a113e01df5420a36145da87b3f0fa", size = 208567, upload-time = "2026-12-09T05:33:19.658Z" },
 ]
 
 [[package]]
@@ -3485,7 +3485,7 @@ requires-dist = [
     { name = "alpyca", marker = "extra == 'autoslew'", specifier = ">=3.1.1" },
     { name = "alpyca", marker = "extra == 'sky-transmission'", specifier = ">=3.1.1" },
     { name = "anyio", specifier = ">=4.16.0" },
-    { name = "astro-burr", marker = "extra == 'burr'", specifier = ">=0.3.4" },
+    { name = "astro-burr", marker = "extra == 'burr'", specifier = ">=0.3.5" },
     { name = "astro-senpai", marker = "extra == 'senpai'", specifier = ">=2.8.0" },
     { name = "astropy", specifier = ">=7.1.0" },
     { name = "asyncclick", specifier = "==8.1.8" },

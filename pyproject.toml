@@ -72,7 +72,7 @@ autoslew = [
     "sensorkit[alpaca]",
 ]
 burr = [
-    "astro-burr>=0.3.4",
+    "astro-burr>=0.3.5",
 ]
 indigo = [
     "websockets>=14.0",
