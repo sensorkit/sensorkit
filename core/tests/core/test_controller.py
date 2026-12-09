@@ -1262,6 +1262,43 @@ async def test_controller_use_device(kit):
     await controller.stop_device_subscriptions()
 
 
+# Device liveness
+
+
+@pytest.mark.asyncio
+async def test_wait_for_no_devices_returns_without_polling(controller_impl):
+    assert await controller_impl.wait_for_devices_online(timeout=0) == frozenset()
+
+
+@pytest.mark.asyncio
+async def test_expired_device_wait_returns_offline_devices(service_context, controller_impl):
+    await service_context.register_device("live-camera")
+    controller_impl.use_device("live-camera")
+    controller_impl.use_device("missing-camera")
+
+    async with asyncio.timeout(1.0):
+        offline = await controller_impl.wait_for_devices_online(timeout=0.2)
+
+    assert offline == frozenset({"missing-camera"})
+
+
+@pytest.mark.asyncio
+async def test_cancelling_device_wait_propagates(controller_impl):
+    controller_impl.use_device("missing-camera")
+
+    async with asyncio.timeout(1.0):
+        waiting = asyncio.create_task(controller_impl.wait_for_devices_online(timeout=10.0))
+        done, _ = await asyncio.wait({waiting}, timeout=0.1)
+        assert not done
+
+        waiting.cancel()
+
+        with pytest.raises(asyncio.CancelledError):
+            await waiting
+
+    assert waiting.cancelled()
+
+
 # Dispatch ownership
 
 

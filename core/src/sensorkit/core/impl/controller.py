@@ -568,6 +568,42 @@ class ControllerImpl(EntityImpl, ControllerInterface):
     def all_devices(self) -> Collection[ControllerDevice]:
         return self._devices.values()
 
+    async def wait_for_devices_online(self, *, timeout: float) -> frozenset[str]:
+        """Wait for the registered devices to hold live leases.
+
+        This experimental method may change or be removed.
+
+        Args:
+            timeout: Maximum number of seconds to wait.
+
+        Returns:
+            Device IDs without a live lease in the latest completed check.
+            If no check completes, returns all device IDs registered at entry.
+        """
+        names = tuple(self._devices)
+        offline = frozenset(names)
+        deadline = asyncio.timeout(timeout)
+
+        try:
+            async with deadline:
+                while offline:
+                    async with asyncio.TaskGroup() as group:
+                        checks = {
+                            name: group.create_task(self._devices[name].client.is_online())
+                            for name in names
+                        }
+
+                    offline = frozenset(
+                        name for name, check in checks.items() if not check.result()
+                    )
+                    if offline:
+                        await asyncio.sleep(0.5)
+        except TimeoutError:
+            if not deadline.expired():
+                raise
+
+        return offline
+
     @override
     async def start_device_subscriptions(self):
         """Start keyword subscriptions registered through `use_device`.
