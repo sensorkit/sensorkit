@@ -164,12 +164,12 @@ class Context(KeywordDict):
         The form of `value` selects how it is interpreted:
 
         - `=<expr>`: evaluate the remainder as a Python expression (see `eval`), keeping
-          its native type, e.g. `=File.path.name.upper()` or `=frame_num + 1`.
+          its native type, e.g. `=File.path.name.upper()` or `=Collect.frame_number + 1`.
         - `f"..."` or `F"..."`: evaluate as that f-string, yielding a string. Use this form
-          when escape sequences should be processed, e.g. `f"line\n{frame_num}"`.
+          when escape sequences should be processed, e.g. `f"line\n{Collect.frame_number}"`.
         - text containing `{...}`: evaluate as a raw f-string template, so fields
           interpolate with full expression power while backslashes stay literal, e.g.
-          `C:\Temp\{frame_num}.fits`. Write `{{` or `}}` for a literal brace.
+          `C:\Temp\{Collect.frame_number}.fits`. Write `{{` or `}}` for a literal brace.
         - anything else: literal text returned verbatim, e.g. `C:\Temp`.
 
         Args:

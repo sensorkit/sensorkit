@@ -79,8 +79,6 @@ automation:
           priority: 1
 
   contexts:
-    all:
-      controller_name: FTN-YDR
     standard_collect:
       FileNameTemplate:
         template: f"{Task.id}_{Collect.frame_number}.fits"

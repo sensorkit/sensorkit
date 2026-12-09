@@ -176,8 +176,11 @@ value:
     read_context:
       op: context_from_fits
       keyword_map:
-        task_id: TASK_ID
-        sat_no: NORADID
+        task_id: SKTASKID
+        frame_num: FRAMENUM
+        date_obs: DATE-OBS
+        exptime: EXPTIME
+        sat_no: NORADID                  # site-defined card, see Publishing
       output:
         - sink
     sink:
@@ -188,11 +191,11 @@ Both blocks live on the same entity — the program reads its `DataGraph` from i
 own entity name, so keep them identical (here `otto` for example, matching the `otto`
 service name below).
 
-The `otto` DataGraph is structured to monitor the directory defined in the camera DataGraph
-for new FITS files. Currently, only the UDL publishing component makes use of the `keyword_map`, 
-which is used to generate SkyImagery metadata. Note, the right side of this
-`keyword_map` must mirror the camera DataGraph's `header:` map — the two configs
-are the two halves of a context → header → context round trip.
+Point Otto's `watch_directory` at the directory where the camera DataGraph writes Otto's FITS files.
+`context_from_fits` uses `keyword_map` to copy cards from the primary FITS header into the DataGraph context.
+With `include: all`, `fits_header` adds cards from the keywords present in the context.
+`Task` supplies `SKTASKID`, `Collect` supplies `FRAMENUM`, and `Exposure` supplies `DATE-OBS` and `EXPTIME`.
+To add a custom card such as `NORADID`, use `fits_header.define`, `fits_header.option`, or `array_to_fits.header` in the camera DataGraph.
 
 ## Publishing
 
@@ -337,11 +340,12 @@ filedrop on the same host.
 `id_sensor` is the UDL-registered sensor ID (SkyImagery `idSensor` — which
 sensor collected the image). `source` is UDL's mandatory provenance field,
 carried on every UDL record: the organization or system originating the data,
-as distinct from the sensor that collected it. Frame metadata
-(exposure, dimensions, optional `satNo`) is filled from the
-DataGraph context when the `keyword_map` provides it — e.g. map
-`date_obs: DATE-OBS`, `exptime: EXPTIME`, and `sat_no: <your NORAD header>` to
-enrich the record.
+as distinct from the sensor that collected it.
+
+The example `keyword_map` supplies `date_obs` and `exptime` for the exposure times.
+Otto adds one to `frame_num` to set `sequenceId` and uses `task_id`, when present, as `imageSetId` for multi-frame captures.
+`collect.num_frames` sets `imageSetLength`.
+To populate the optional `satNo`, map `sat_no` to the site's NORAD ID card.
 
 ```bash
 # .env (or export as environment variables)

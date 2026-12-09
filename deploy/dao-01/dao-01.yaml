@@ -82,8 +82,6 @@ automation:
           priority: 1
 
   contexts:
-    all:
-      controller_name: DAO-01
     standard_collect:
       FileNameTemplate:
         template: f"{Task.id}_{Collect.frame_number}.fits"

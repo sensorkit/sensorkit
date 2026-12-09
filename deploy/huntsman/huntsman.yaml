@@ -139,8 +139,6 @@ automation:
           priority: 9
 
   contexts:
-    all:
-      controller_name: Huntsman
     standard_collect:
       FileNameTemplate:
         template: f"{Task.id}_{Collect.frame_number}.fits"

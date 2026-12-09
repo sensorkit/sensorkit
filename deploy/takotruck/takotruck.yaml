@@ -89,8 +89,6 @@ automation:
           priority: 1
 
   contexts:
-    all:
-      controller_name: TakoTruck
     standard_collect:
       FileNameTemplate:
         template: f"{Task.id}_{Collect.frame_number}.fits"
