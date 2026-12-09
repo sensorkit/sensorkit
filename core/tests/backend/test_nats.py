@@ -13,7 +13,7 @@ import pytest
 import pytest_asyncio
 
 from sensorkit.backend.base import BackendError, Subject
-from sensorkit.backend.nats import KV_BUCKET, STREAM_NAME, NATSBackendImpl
+from sensorkit.backend.nats import KV_BUCKET, STREAM_MAX_BYTES, STREAM_NAME, NATSBackendImpl
 
 
 @dataclass
@@ -158,6 +158,7 @@ async def test_create_makes_missing_stream_and_bucket(nats_server, operator):
 
     stream = await operator.stream_info(STREAM_NAME)
     assert stream.config.subjects == ["sensorkit.stream.>"]
+    assert stream.config.max_bytes == STREAM_MAX_BYTES
     assert stream.state.messages == 1
 
     kv = await operator.key_value(KV_BUCKET)

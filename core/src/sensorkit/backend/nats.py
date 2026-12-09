@@ -36,6 +36,7 @@ from sensorkit.common.aio import cleanup_future
 SUBJECT_PREFIX = "sensorkit"
 STREAM_NAME = "sensorkit"
 KV_BUCKET = "sensorkit"
+STREAM_MAX_BYTES = 5 * 1024**3
 DELETE_OPS = (KV_DEL, KV_PURGE)
 
 logging.getLogger("nats").setLevel(
@@ -94,9 +95,10 @@ def _kv_entry(entry: KeyValue.Entry, *, key: Subject | None = None):
 
 
 async def _bind_stream(js: JetStreamContext) -> StreamConfig:
-    """Return the event stream, creating it with default limits if absent.
+    """Return the event stream, creating it with a byte limit if absent.
 
-    An existing stream keeps the limits an operator set on it, such as max_age.
+    New streams discard the oldest events to make room for new ones.
+    Existing streams retain their configuration.
 
     Raises:
         BackendError: If the stream omits the required subject filter.
@@ -107,7 +109,11 @@ async def _bind_stream(js: JetStreamContext) -> StreamConfig:
         info = await js.stream_info(STREAM_NAME)
     except nats.js.errors.NotFoundError:
         # Concurrent creators send identical configurations, which the server accepts.
-        info = await js.add_stream(name=STREAM_NAME, subjects=[subject])
+        info = await js.add_stream(
+            name=STREAM_NAME,
+            subjects=[subject],
+            max_bytes=STREAM_MAX_BYTES,
+        )
 
     if subject not in (info.config.subjects or ()):
         raise BackendError(f"NATS stream {STREAM_NAME!r} does not capture {subject!r}")

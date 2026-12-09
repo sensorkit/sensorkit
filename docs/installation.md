@@ -130,10 +130,13 @@ services:
 
     The `-js` flag enables JetStream. Without it NATS runs fine, but SensorKit can't create its streams or KV store — nothing will work.
 
-SensorKit creates the `sensorkit` event stream and the `sensorkit` KV bucket with default limits on first start.
-To set limits such as maximum message age, create or edit them with the [NATS CLI](https://github.com/nats-io/natscli).
-SensorKit keeps the settings of a stream or bucket that already exists.
-The event stream's subject list must include `sensorkit.stream.>`.
+On first start, SensorKit creates the `sensorkit` event stream with a 5 GiB limit and the `sensorkit` KV bucket with NATS defaults.
+JetStream discards the oldest events to make room for new ones when the event stream reaches its limit.
+SensorKit keeps the configuration of existing streams and buckets.
+
+If JetStream has less than 5 GiB available for the event stream, create `sensorkit` before starting SensorKit and choose a byte limit that fits the storage budget.
+Include `sensorkit.stream.>` in the stream's subjects.
+Use the NATS CLI to create streams or adjust retention limits. [NATS CLI](https://github.com/nats-io/natscli)
 
 ## Point SensorKit at NATS
 
